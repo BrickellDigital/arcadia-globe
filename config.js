@@ -1,0 +1,63 @@
+// ============================================================
+// ARCADIA GLOBE — DEMO SETTINGS
+// Edit a value, save this file, then refresh the browser page.
+// Every visual "dial" lives here so the team can tweak live.
+// ============================================================
+window.ARCADIA_CONFIG = {
+
+  // ---------- PAGE BACKGROUND ----------
+  //   'transparent' = let the host page show through the iframe (best for embedding)
+  //   '#ffffff'     = solid white (matches the Figma frames)
+  pageBackground: 'transparent',
+
+  // ---------- EARTH ----------
+  // Photorealistic day map with the clouds BAKED IN, so the clouds are part of
+  // the globe and rotate with it (never a separate drifting layer). Graded to
+  // match the Figma render's brighter blue.
+  earthTexture: 'assets/earth-globe.jpg',
+
+  // ---------- LIGHTING ----------
+  // Even lighting with NO dark "night" side: the sun light follows the camera
+  // so the face you are looking at is always lit; ambient fills the rest.
+  ambientIntensity: 3.0,   // overall even light
+  sunIntensity: 0.75,      // gentle front light for a little spherical depth (0 = perfectly flat)
+  sunFollowsCamera: true,  // keep the lit side facing the viewer (no rotating dark side)
+
+  // ---------- ATMOSPHERE ----------
+  atmosphereColor: '#9fc4ff',   // soft halo around the globe
+  atmosphereThickness: 0.15,
+
+  // ---------- MARKERS (the white dots, from the Figma) ----------
+  markerColor: '#ffffff',
+  markerHalo: 'rgba(255,255,255,0.18)',  // subtle halo ring (Figma white ~16-18%)
+  markerSize: 13,          // dot diameter in px (fixed — the globe no longer zooms)
+  markerEdgeFade: 0.22,    // how early dots fade as they near the rim
+                           // (bigger = fade sooner)
+
+  // ---------- HEX HALO ----------
+  // The little hexagon cluster appears ONLY on the point you hover (while its
+  // card is open) and hides again on mouse-leave. It is never shown otherwise.
+  hexColor: '#52B9E0',       // Figma blue
+  hexRes: 3,                 // H3 resolution of the halo cells (higher = smaller hexes)
+  hexRings: 2,               // rings of hexes around the point (1=7 cells, 2=19)
+  hexLineWidth: 1.4,         // hex outline thickness in texture px
+  hexLineAlpha: 0.9,         // outline opacity within the halo
+  hexFillAlpha: 0.22,        // filled-hexagon opacity within the halo
+  hexOpacity: 0.55,          // overall halo strength when shown (never fully solid)
+
+  // ---------- MOVEMENT (rotate only — the globe does NOT zoom) ----------
+  autoRotateSpeed: 0.7,         // idle spin speed (0.2 slow -> 2 fast)
+  resumeSpinAfterSeconds: 0.5,  // wait after the user lets go, then spin again
+  rotateSpeed: 0.5,             // drag rotation sensitivity
+  globeAltitude: 1.5,           // fixed camera distance (globe radius = 1; smaller = larger globe)
+
+  // ---------- ARCS (spider-web: every point connects to the Miami hub) ----------
+  arcColor: '#74C2D6',       // Figma arc blue
+  arcOpacity: 0.95,          // line opacity
+  arcThickness: 0.2,         // line thickness in globe-units (bigger = thicker)
+  arcLift: 0.1,              // how high the line arcs above the surface
+                             // (lower = hugs the globe, so lines don't float past the rim)
+  arcFacingHide: 0.27,       // a point counts as "hidden" below this front-facing amount
+                             // (bigger = lines retract onto the visible face sooner, so the
+                             //  travelling end never lingers "cut off" at the edge)
+};

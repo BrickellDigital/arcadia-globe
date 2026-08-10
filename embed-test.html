@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Arcadia Globe — embed test</title>
+<style>
+  body { margin: 0; font-family: -apple-system, 'Segoe UI', sans-serif; color: #1a2233; background: #fff; }
+  .filler { min-height: 120vh; display: flex; align-items: center; justify-content: center;
+            font-size: 24px; color: #8a97ab; background: #f3f6fb; }
+  .filler.alt { background: #eaf0f8; }
+  .hero { position: relative; height: 100vh; background: #ffffff; }
+  /* the globe iframe fills the hero; nothing wrapping it sets a background,
+     so a transparent globe blends straight into the page */
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  .label { position: absolute; top: 16px; left: 20px; font-size: 13px; color: #9aa7ba; z-index: 2; }
+</style>
+</head>
+<body>
+  <!-- Filler must be TALLER than the viewport so the scroll-out-of-view pause
+       can be exercised (the globe should stop rendering when scrolled away). -->
+  <div class="filler">↓ scroll down to the globe ↓</div>
+  <section class="hero">
+    <span class="label">Arcadia Globe (embedded via one &lt;iframe&gt;)</span>
+    <iframe src="index.html" title="Arcadia Globe" loading="lazy"></iframe>
+  </section>
+  <div class="filler alt">↑ scroll back up — the globe pauses when off-screen ↑</div>
+</body>
+</html>

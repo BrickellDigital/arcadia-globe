@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Arcadia Globe</title>
+<style>
+  /* Card typeface: Aktiv Grotesk (from the Figma design). Drop the real font
+     files into assets/fonts/ and this picks them up; otherwise it falls back
+     to a close neutral grotesque so nothing breaks. */
+  @font-face {
+    font-family: 'Aktiv Grotesk';
+    src: url('assets/fonts/AktivGrotesk-Medium.woff2') format('woff2'),
+         url('assets/fonts/AktivGrotesk-Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent; /* overridden by pageBackground in config.js */
+    font-family: 'Aktiv Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  }
+  #globe { width: 100%; height: 100%; }
+
+  /* ---------- station markers (white dots) + hover card ---------- */
+  .station { pointer-events: auto; cursor: pointer; position: relative; }
+  /* globe.gl re-sets each marker's z-index by depth every frame, which can put a
+     nearby marker on top of an open card. `!important` in the stylesheet beats
+     globe.gl's inline z-index, so the hovered station (and its card) always wins. */
+  .station.hovered { z-index: 2147483646 !important; }
+
+  /* crisp white dot with a subtle halo ring, matching the Figma marker.
+     No pulse — the design's dots are static. */
+  .station .dot {
+    display: block;
+    width: var(--marker-size, 13px);
+    height: var(--marker-size, 13px);
+    border-radius: 50%;
+    background: var(--marker-color, #ffffff);
+    box-shadow: 0 0 0 4px var(--marker-halo, rgba(255,255,255,0.18)),
+                0 0 3px 1px rgba(255,255,255,0.35);
+    transition: transform 0.15s ease;
+  }
+  .station:hover .dot { transform: scale(1.18); }
+
+  /* Hover card — matches the Figma "Link" card: white, thin navy border,
+     rounded, soft shadow, city photo on the left + title on the right. */
+  .station .card {
+    position: absolute;
+    bottom: 26px;
+    left: 50%;
+    transform: translateX(calc(-50% + var(--shift, 0px))) translateY(4px);
+    box-sizing: border-box;
+    padding: 9px;
+    background: #ffffff;
+    border: 1px solid #223e5c;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(20, 30, 45, 0.16);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+  }
+  .station:hover .card {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(calc(-50% + var(--shift, 0px))) translateY(0);
+  }
+  .station .card.below { bottom: auto; top: 26px; }
+  .station .card .card-img {
+    width: 140px;
+    height: 100px;
+    flex: 0 0 auto;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #e8edf3;
+  }
+  .station .card .card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .station .card.no-img .card-img { display: none; }
+  .station .card .card-title {
+    width: 135px;
+    padding-right: 7px;
+    font-family: 'Aktiv Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight: 500;
+    font-size: 16px;
+    line-height: 22px;
+    letter-spacing: -0.2px;
+    color: #0a0a0a;
+  }
+  .station .card.no-img .card-title { width: max-content; max-width: 220px; }
+</style>
+</head>
+<body>
+<div id="globe"></div>
+
+<script src="libs/globe.gl.min.js"></script>
+<script src="libs/h3-js.umd.js"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+  const C = window.ARCADIA_CONFIG;
+  const DATA = window.ARCADIA_DATA;
+
+  // ---- dev aid (only with ?dev in the URL): keep the page rendering even when
+  // an automation browser reports the tab as "hidden" — drives animation frames
+  // via setTimeout and spoofs page visibility. Completely inert in production. ----
+  if (new URLSearchParams(location.search).has('dev')) {
+    window.requestAnimationFrame = (cb => window.setTimeout(() => cb(performance.now()), 16));
+    try {
+      Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
+    } catch (e) {}
+  }
+
+  document.documentElement.style.background =
+    C.pageBackground === 'transparent' ? 'transparent' : C.pageBackground;
+  document.body.style.background =
+    C.pageBackground === 'transparent' ? 'transparent' : C.pageBackground;
+
+  function hexToRgba(hex, a) {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.slice(0, 2), 16),
+          g = parseInt(h.slice(2, 4), 16),
+          b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${a})`;
+  }
+
+  // ---------------------------------------------------------------
+  // Globe — photorealistic day map, NO re-tint (natural colors).
+  // ---------------------------------------------------------------
+  const globe = new Globe(document.getElementById('globe'))
+    .globeImageUrl(C.earthTexture)
+    .backgroundColor('rgba(0,0,0,0)')
+    .showAtmosphere(true)
+    .atmosphereColor(C.atmosphereColor)
+    .atmosphereAltitude(C.atmosphereThickness);
+
+  // frame the whole globe; sit further back on narrow/portrait screens.
+  // Guarded so a not-yet-laid-out viewport (width/height 0) can't produce a
+  // NaN/huge camera altitude, and clamped so extreme aspect ratios stay sane.
+  const fitFactor = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (!w || !h) return 1;
+    return Math.max(1, Math.min(2.2, h / w));
+  };
+  globe.pointOfView({ lat: 15, lng: -80, altitude: C.globeAltitude * fitFactor() });
+
+  // idle auto-rotate
+  const controls = globe.controls();
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = C.autoRotateSpeed;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+
+  // FIXED globe — no zoom at all. Rotation only (drag + auto-rotate).
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  controls.rotateSpeed = C.rotateSpeed;
+
+  // pause auto-rotate while interacting; hold still while a card is open
+  let resumeTimer = null, stationHovered = false, hoveredEl = null;
+  const scheduleResume = () => {
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => { if (!stationHovered) controls.autoRotate = true; },
+      C.resumeSpinAfterSeconds * 1000);
+  };
+  controls.addEventListener('start', () => { controls.autoRotate = false; clearTimeout(resumeTimer); });
+  controls.addEventListener('end', scheduleResume);
+
+  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  window.addEventListener('resize', () => {
+    globe.width(window.innerWidth).height(window.innerHeight);
+    globe.pointOfView({ altitude: C.globeAltitude * fitFactor() }); // reframe (no zoom)
+  });
+
+  // ---- pause all work when nobody can see the globe ----
+  const pauseState = { hiddenTab: false, offScreen: false, paused: false };
+  function applyPause() {
+    const shouldPause = pauseState.hiddenTab || pauseState.offScreen;
+    if (shouldPause === pauseState.paused) return;
+    pauseState.paused = shouldPause;
+    shouldPause ? globe.pauseAnimation() : globe.resumeAnimation();
+  }
+  document.addEventListener('visibilitychange', () => { pauseState.hiddenTab = document.hidden; applyPause(); });
+  const onVisibilityChange = entries => { pauseState.offScreen = !entries[entries.length - 1].isIntersecting; applyPause(); };
+  let observed = false;
+  try {
+    if (window.frameElement && window.parent.IntersectionObserver) {
+      new window.parent.IntersectionObserver(onVisibilityChange, { threshold: 0 }).observe(window.frameElement);
+      observed = true;
+    }
+  } catch (e) { /* cross-origin — fall back */ }
+  if (!observed) new IntersectionObserver(onVisibilityChange, { threshold: 0 }).observe(document.getElementById('globe'));
+
+  // ---------------------------------------------------------------
+  // Station markers with hover cards (Figma card)
+  // ---------------------------------------------------------------
+  document.documentElement.style.setProperty('--marker-color', C.markerColor);
+  document.documentElement.style.setProperty('--marker-halo', C.markerHalo);
+  document.documentElement.style.setProperty('--marker-size', C.markerSize + 'px');
+  const stationTrackers = [];
+  // hex halo is shown only on the hovered point; these are wired up once the
+  // globe is ready (see buildHexHalo below)
+  let hexShowAt = null, hexHide = null, sunLight = null;
+
+  globe
+    .htmlElementsData(DATA.points)
+    .htmlLat(d => d.lat)
+    .htmlLng(d => d.lng)
+    .htmlAltitude(0.012)
+    .htmlElement(d => {
+      const el = document.createElement('div');
+      el.className = 'station';
+      const title = d.title || `Arcadia Capital HQ (${d.city})`;
+      el.innerHTML = `
+        <div class="dot"></div>
+        <div class="card">
+          <div class="card-img"><img alt="" src="${d.photo || ''}"></div>
+          <div class="card-title">${title}</div>
+        </div>`;
+      const card = el.querySelector('.card');
+      const imgEl = el.querySelector('.card-img img');
+      // if a photo is missing, collapse to a text-only card
+      if (!d.photo) card.classList.add('no-img');
+      else imgEl.addEventListener('error', () => card.classList.add('no-img'));
+
+      el.addEventListener('mouseenter', () => {
+        stationHovered = true;
+        hoveredEl = el;
+        el.classList.add('hovered');
+        controls.autoRotate = false;
+        clearTimeout(resumeTimer);
+        const r = el.getBoundingClientRect();
+        const cx = r.x + r.width / 2;
+        const half = (card.offsetWidth || 330) / 2 + 10;
+        let shift = 0;
+        if (cx - half < 0) shift = half - cx;
+        else if (cx + half > window.innerWidth) shift = window.innerWidth - half - cx;
+        card.style.setProperty('--shift', shift + 'px');
+        card.classList.toggle('below', r.y < 150);
+        if (hexShowAt) hexShowAt(d);   // hex halo appears on this point only
+      });
+      el.addEventListener('mouseleave', () => {
+        stationHovered = false;
+        el.classList.remove('hovered');
+        if (hoveredEl === el) hoveredEl = null;
+        scheduleResume();
+        if (hexHide) hexHide();
+      });
+
+      const pos = globe.getCoords(d.lat, d.lng, 0.012);
+      const len = Math.hypot(pos.x, pos.y, pos.z) || 1;
+      stationTrackers.push({ el, pos, nrm: { x: pos.x / len, y: pos.y / len, z: pos.z / len } });
+      return el;
+    });
+
+  // markers fade as they rotate toward the rim (fixed size — no zoom)
+  const markerCam = globe.camera();
+
+  // ---------------------------------------------------------------
+  // Overlay layers that need three.js objects: hex halo + arcs.
+  // globe.gl has no global THREE, so we reuse the globe's own bundled
+  // classes by grabbing their constructors off existing scene objects.
+  // ---------------------------------------------------------------
+  let arcLegs = [];
+  let hexMat = null;
+
+  function whenGlobeReady(cb) {
+    const gmat = globe.globeMaterial();
+    let globeMesh = null;
+    globe.scene().traverse(o => { if (o.isMesh && o.material === gmat) globeMesh = o; });
+    if (!globeMesh || !gmat.map) { setTimeout(() => whenGlobeReady(cb), 100); return; }
+    cb(globeMesh, gmat);
+  }
+
+  whenGlobeReady((globeMesh, gmat) => {
+    // Even lighting with no dark side: ambient fills everything, and the sun
+    // light is repositioned onto the camera every frame (see the loop) so the
+    // face you are looking at is always the lit one.
+    globe.lights().forEach(light => {
+      if (light.type === 'AmbientLight') light.intensity = C.ambientIntensity;
+      if (light.type === 'DirectionalLight') { light.intensity = C.sunIntensity; sunLight = light; }
+    });
+
+    // captured THREE constructors
+    const Vec3 = globe.camera().position.constructor;
+    const TexCtor = gmat.map.constructor;
+    const MatCtor = gmat.constructor;
+    const GeoCtor = globeMesh.geometry.constructor;
+    const AttrCtor = globeMesh.geometry.getAttribute('position').constructor;
+
+    function makeTex(source) {
+      const t = new TexCtor(source);
+      t.colorSpace = gmat.map.colorSpace;
+      t.flipY = gmat.map.flipY;
+      t.anisotropy = gmat.map.anisotropy || 4;
+      t.wrapS = gmat.map.wrapS; t.wrapT = gmat.map.wrapT;
+      t.needsUpdate = true;
+      return t;
+    }
+    function makeShell(tex, scale, opts) {
+      const mat = new MatCtor();
+      mat.map = tex;
+      if (opts.emissive) { mat.emissiveMap = tex; mat.emissive.set(opts.emissive); }
+      if (opts.color) mat.color.set(opts.color);
+      mat.transparent = true;
+      mat.opacity = opts.opacity != null ? opts.opacity : 1;
+      mat.depthWrite = false;
+      const mesh = globeMesh.clone();
+      mesh.material = mat;
+      mesh.scale.multiplyScalar(scale);
+      mesh.renderOrder = opts.renderOrder || 1;
+      globeMesh.parent.add(mesh);
+      return { mesh, mat };
+    }
+
+    // ---- hex halo shell — shown only on the hovered point ----
+    // One thin shell whose texture is (re)drawn with just the hovered point's
+    // ring of H3 cells; opacity flips 0 -> hexOpacity on hover, back to 0 on leave.
+    (function buildHexHalo() {
+      const W = 2048, H = 1024;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d');
+      const toXY = (lat, lng) => [(lng + 180) / 360 * W, (90 - lat) / 180 * H];
+      const tracePoly = (pts, shiftX) => {
+        ctx.beginPath();
+        pts.forEach(([la, ln], i) => { const [x, y] = toXY(la, ln); i ? ctx.lineTo(x + shiftX, y) : ctx.moveTo(x + shiftX, y); });
+        ctx.closePath();
+      };
+      const eachPoly = (cell, fn) => {
+        let pts = h3.cellToBoundary(cell);
+        const lngs = pts.map(p => p[1]);
+        if (Math.max(...lngs) - Math.min(...lngs) > 180) {
+          pts = pts.map(([la, ln]) => [la, ln < 0 ? ln + 360 : ln]); fn(pts, 0); fn(pts, -W);
+        } else fn(pts, 0);
+      };
+      const tex = makeTex(cv);
+      const shell = makeShell(tex, 1.006, { emissive: C.hexColor, opacity: 0, renderOrder: 3 });
+      hexMat = shell.mat;
+
+      hexShowAt = (p) => {
+        ctx.clearRect(0, 0, W, H);
+        const cells = h3.gridDisk(h3.latLngToCell(p.lat, p.lng, C.hexRes), C.hexRings);
+        ctx.fillStyle = hexToRgba(C.hexColor, C.hexFillAlpha);
+        cells.forEach(c => eachPoly(c, (pts, s) => { tracePoly(pts, s); ctx.fill(); }));
+        ctx.strokeStyle = hexToRgba(C.hexColor, C.hexLineAlpha);
+        ctx.lineWidth = C.hexLineWidth; ctx.lineJoin = 'round';
+        cells.forEach(c => eachPoly(c, (pts, s) => { tracePoly(pts, s); ctx.stroke(); }));
+        tex.needsUpdate = true;
+        hexMat.opacity = C.hexOpacity;
+      };
+      hexHide = () => { hexMat.opacity = 0; };
+    })();
+
+    // ---- the single continuous arc chain ----
+    (function buildArcChain() {
+      const R = 100, M = 30, K = 6, perRing = K * 6;
+      const byId = Object.fromEntries(DATA.points.map(p => [p.id, p]));
+      const arcMat = new MatCtor();
+      arcMat.color.set('#000000');
+      arcMat.emissive.set(C.arcColor);
+      arcMat.transparent = true;
+      arcMat.opacity = C.arcOpacity;
+      arcMat.depthWrite = false;
+
+      // Which points get joined by a leg:
+      //   DATA.hub  -> spider-web: hub connected to every other point (spokes)
+      //   else DATA.chain -> one continuous line through the points in order
+      const legPairs = [];
+      if (DATA.hub && byId[DATA.hub]) {
+        DATA.points.forEach(p => { if (p.id !== DATA.hub) legPairs.push([DATA.hub, p.id]); });
+      } else {
+        const chain = DATA.chain || DATA.points.map(p => p.id);
+        for (let i = 0; i < chain.length - 1; i++) legPairs.push([chain[i], chain[i + 1]]);
+      }
+      for (const [aId, bId] of legPairs) {
+        const pa = byId[aId], pb = byId[bId];
+        if (!pa || !pb) continue;
+        const ca = globe.getCoords(pa.lat, pa.lng, 0), cb = globe.getCoords(pb.lat, pb.lng, 0);
+        const A = new Vec3(ca.x, ca.y, ca.z).normalize();
+        const B = new Vec3(cb.x, cb.y, cb.z).normalize();
+        const angle = Math.acos(Math.max(-1, Math.min(1, A.dot(B)))) || 1e-3;
+        const sinA = Math.sin(angle);
+
+        const cx = [], cy = [], cz = [], dx = [], dy = [], dz = [];
+        const positions = new Float32Array((M + 1) * K * 3);
+        for (let s = 0; s <= M; s++) {
+          const t = s / M;
+          const w1 = Math.sin((1 - t) * angle) / sinA, w2 = Math.sin(t * angle) / sinA;
+          const dir = new Vec3(A.x * w1 + B.x * w2, A.y * w1 + B.y * w2, A.z * w1 + B.z * w2).normalize();
+          const lift = 1.003 + C.arcLift * (angle / Math.PI) * Math.sin(Math.PI * t);
+          const cen = new Vec3(dir.x * R * lift, dir.y * R * lift, dir.z * R * lift);
+          cx.push(cen.x); cy.push(cen.y); cz.push(cen.z);
+          dx.push(dir.x); dy.push(dir.y); dz.push(dir.z);
+        }
+        for (let s = 0; s <= M; s++) {
+          const cen = new Vec3(cx[s], cy[s], cz[s]);
+          const prev = new Vec3(cx[Math.max(0, s - 1)], cy[Math.max(0, s - 1)], cz[Math.max(0, s - 1)]);
+          const next = new Vec3(cx[Math.min(M, s + 1)], cy[Math.min(M, s + 1)], cz[Math.min(M, s + 1)]);
+          const tan = next.clone().sub(prev).normalize();
+          const up = new Vec3(dx[s], dy[s], dz[s]);
+          const side = tan.clone().cross(up).normalize();
+          const up2 = side.clone().cross(tan).normalize();
+          for (let k = 0; k < K; k++) {
+            const th = k / K * Math.PI * 2, ct = Math.cos(th) * C.arcThickness, st = Math.sin(th) * C.arcThickness;
+            const base = (s * K + k) * 3;
+            positions[base]     = cen.x + side.x * ct + up2.x * st;
+            positions[base + 1] = cen.y + side.y * ct + up2.y * st;
+            positions[base + 2] = cen.z + side.z * ct + up2.z * st;
+          }
+        }
+        const index = [];
+        for (let s = 0; s < M; s++) for (let k = 0; k < K; k++) {
+          const a = s * K + k, b = s * K + (k + 1) % K, cc = (s + 1) * K + k, d = (s + 1) * K + (k + 1) % K;
+          index.push(a, cc, b, b, cc, d);
+        }
+        const geo = new GeoCtor();
+        geo.setAttribute('position', new AttrCtor(positions, 3));
+        geo.setIndex(index);
+        geo.computeVertexNormals();
+        geo.setDrawRange(0, 0);
+
+        const arcMesh = new globeMesh.constructor(geo, arcMat);
+        arcMesh.renderOrder = 4;
+        // parent to the globe group (like the cloud/hex shells) so the arcs
+        // track the globe if globe.gl scales it in during load
+        globeMesh.parent.add(arcMesh);
+        arcLegs.push({ geo, cx, cy, cz, dx, dy, dz, N: M + 1, perRing });
+      }
+    })();
+
+    window.__arcadia = { globe, controls, arcLegs, hexMat, hexShowAt, hexHide, get sunLight() { return sunLight; }, pauseState };
+  });
+
+  // ---------------------------------------------------------------
+  // Single per-frame loop: keep the sun on the camera, fade markers near the
+  // rim, and reveal/retract each arc leg by its front-facing portion.
+  // ---------------------------------------------------------------
+  (function frame() {
+    requestAnimationFrame(frame);
+    if (pauseState.paused) return;
+    const cam = markerCam.position;
+
+    // keep the sun on the camera so the visible face is always lit (no dark side)
+    if (sunLight) sunLight.position.set(cam.x, cam.y, cam.z);
+
+    // markers fade as they rotate toward the rim (fixed size — no zoom)
+    stationTrackers.forEach(t => {
+      const dx = cam.x - t.pos.x, dy = cam.y - t.pos.y, dz = cam.z - t.pos.z;
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      const facing = (t.nrm.x * dx + t.nrm.y * dy + t.nrm.z * dz) / dl;
+      const o = Math.max(0, Math.min(1, (facing - 0.12) / C.markerEdgeFade));
+      t.el.style.opacity = o.toFixed(3);
+      t.el.style.pointerEvents = o > 0.35 ? 'auto' : 'none';
+    });
+
+    // arcs: draw only the contiguous front-facing run of each leg, so a leg
+    // retracts toward whichever end is still visible as the globe turns
+    const hide = C.arcFacingHide;
+    for (const leg of arcLegs) {
+      let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+      for (let s = 0; s < leg.N; s++) {
+        const tx = cam.x - leg.cx[s], ty = cam.y - leg.cy[s], tz = cam.z - leg.cz[s];
+        const tl = Math.hypot(tx, ty, tz) || 1;
+        const facing = (leg.dx[s] * tx + leg.dy[s] * ty + leg.dz[s] * tz) / tl;
+        if (facing > hide) {
+          if (curStart < 0) { curStart = s; curLen = 1; } else curLen++;
+          if (curLen > bestLen) { bestLen = curLen; bestStart = curStart; }
+        } else { curStart = -1; curLen = 0; }
+      }
+      if (bestLen < 2) { leg.geo.setDrawRange(0, 0); continue; }
+      const gStart = bestStart, gEnd = bestStart + bestLen - 1; // inclusive rings
+      leg.geo.setDrawRange(gStart * leg.perRing, (gEnd - gStart) * leg.perRing);
+    }
+  })();
+</script>
+</body>
+</html>
