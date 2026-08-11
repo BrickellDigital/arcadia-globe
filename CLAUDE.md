@@ -51,6 +51,17 @@ rotation-driven arcs**:
   `introLegSeconds`), then the normal rotation behaviour takes over. The intro
   clock starts when the arcs are built (not at script start) and is advanced by
   frame dt. QA: `__arcadia.replayIntro()`, `.setIntro(t)`, `.step(dt)`.
+- **Marker pulse:** each dot starts a pulsing ring the moment ITS line lands
+  (`pulseStartById[id]` = that leg's `introDelay + introLegSeconds`; the hub
+  starts at `introHoldSeconds`, since it is the source of every line). Pure CSS
+  (a `.dot::after` ring that scales out and fades) — the JS only adds the
+  `pulsing` class at arrival. Each dot gets a negative `--pulse-delay` from its
+  id hash so they never throb in unison. **Pausing is one body class**
+  (`pulse-paused` → `animation-play-state: paused`), toggled from
+  `controls.autoRotate && !stationHovered`: hovering a point and dragging both
+  switch autoRotate off, so the pulse freezes MID-BEAT and resumes smoothly
+  rather than every dot snapping back to the start together. Respects
+  `prefers-reduced-motion`.
 - **Arcs = spider-web from the Miami hub** (`DATA.hub`): a spoke joins Miami to
   every other point. Each spoke draws/retracts by rotation like Globe 2 (per-leg
   by endpoint visibility). (Set `hub: null` + a `chain` array in data.js to go

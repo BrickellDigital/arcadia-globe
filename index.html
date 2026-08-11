@@ -39,6 +39,7 @@
      No pulse — the design's dots are static. */
   .station .dot {
     display: block;
+    position: relative;          /* anchors the pulse ring below */
     width: var(--marker-size, 13px);
     height: var(--marker-size, 13px);
     border-radius: 50%;
@@ -48,6 +49,34 @@
     transition: transform 0.15s ease;
   }
   .station:hover .dot { transform: scale(1.18); }
+
+  /* ---- pulse: a ring that expands out of the dot and fades ----
+     Added (class "pulsing") the moment this city's line arrives from Miami.
+     Paused globally via body.pulse-paused whenever the globe isn't spinning —
+     animation-play-state freezes mid-beat, so it resumes smoothly instead of
+     snapping every dot back to the start in unison. */
+  .station .dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: var(--pulse-thickness, 2px) solid var(--marker-color, #ffffff);
+    opacity: 0;
+    pointer-events: none;        /* never enlarges the hover target */
+  }
+  .station.pulsing .dot::after {
+    animation: marker-pulse var(--pulse-seconds, 2.4s) ease-out infinite;
+    animation-delay: var(--pulse-delay, 0s);   /* negative = each dot off-beat */
+  }
+  body.pulse-paused .station.pulsing .dot::after { animation-play-state: paused; }
+  @keyframes marker-pulse {
+    0%   { transform: scale(1); opacity: var(--pulse-opacity, 0.55); }
+    75%  { transform: scale(var(--pulse-spread, 2.8)); opacity: 0; }
+    100% { transform: scale(var(--pulse-spread, 2.8)); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .station.pulsing .dot::after { animation: none; }
+  }
 
   /* Hover card — matches the Figma "Link" card: white, thin navy border,
      rounded, soft shadow, city photo on the left + title on the right. */
@@ -108,8 +137,8 @@
 <script src="libs/h3-js.umd.js"></script>
 <!-- version query = cache-buster: bump it whenever config/data change, or a
      visitor's browser may keep serving a stale cached copy of these files -->
-<script src="config.js?v=2"></script>
-<script src="data.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script src="data.js?v=3"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -244,6 +273,10 @@
   document.documentElement.style.setProperty('--marker-color', C.markerColor);
   document.documentElement.style.setProperty('--marker-halo', C.markerHalo);
   document.documentElement.style.setProperty('--marker-size', C.markerSize + 'px');
+  document.documentElement.style.setProperty('--pulse-seconds', C.pulseSeconds + 's');
+  document.documentElement.style.setProperty('--pulse-spread', C.pulseSpread);
+  document.documentElement.style.setProperty('--pulse-opacity', C.pulseOpacity);
+  document.documentElement.style.setProperty('--pulse-thickness', C.pulseThickness + 'px');
   const stationTrackers = [];
   // hex halo is shown only on the hovered point; these are wired up once the
   // globe is ready (see buildHexHalo below). hoveredPoint remembers what the
@@ -299,9 +332,13 @@
         if (hexHide) hexHide();
       });
 
+      // start each dot's pulse at a different point in the cycle (negative
+      // delay) so the markers never throb in unison
+      el.style.setProperty('--pulse-delay', (-hash01(d.id) * C.pulseSeconds).toFixed(2) + 's');
+
       const pos = globe.getCoords(d.lat, d.lng, 0.012);
       const len = Math.hypot(pos.x, pos.y, pos.z) || 1;
-      stationTrackers.push({ el, pos, nrm: { x: pos.x / len, y: pos.y / len, z: pos.z / len } });
+      stationTrackers.push({ id: d.id, el, pos, nrm: { x: pos.x / len, y: pos.y / len, z: pos.z / len } });
       return el;
     });
 
@@ -314,6 +351,8 @@
   // classes by grabbing their constructors off existing scene objects.
   // ---------------------------------------------------------------
   let arcLegs = [];
+  const pulseStartById = {};   // city id -> when its line lands (seconds into the intro)
+  let pulsePlaying = null;     // current global play/pause state of the pulses
 
   function whenGlobeReady(cb) {
     const gmat = globe.globeMaterial();
@@ -523,8 +562,13 @@
         globeMesh.parent.add(arcMesh);
         // each spoke picks its own stable intro moment ("connect at different times")
         const introDelay = C.introHoldSeconds + hash01(bId) * C.introSpreadSeconds;
-        arcLegs.push({ geo, cx, cy, cz, dx, dy, dz, N: M + 1, perRing, introDelay });
+        arcLegs.push({ geo, cx, cy, cz, dx, dy, dz, N: M + 1, perRing, introDelay, destId: bId });
       }
+
+      // When each city's dot should start pulsing: the moment its line lands.
+      // The hub is the source of every line, so it starts as the first one leaves.
+      arcLegs.forEach(l => { pulseStartById[l.destId] = l.introDelay + C.introLegSeconds; });
+      if (DATA.hub) pulseStartById[DATA.hub] = C.introHoldSeconds;
     })();
 
     // start the intro clock now — the spokes exist from this moment, so the
@@ -535,7 +579,7 @@
     if (hoveredPoint) hexShowAt(hoveredPoint);
 
     window.__arcadia = {
-      globe, controls, arcLegs, hexShowAt, hexHide,
+      globe, controls, arcLegs, stationTrackers, pulseStartById, hexShowAt, hexHide,
       get sunLight() { return sunLight; }, pauseState,
       // QA aids: run one frame with an explicit dt, and replay/scrub the intro
       step: dt => updateFrame(dt == null ? 0.016 : dt),
@@ -569,7 +613,24 @@
       const o = Math.max(0, Math.min(1, (facing - 0.12) / C.markerEdgeFade));
       t.el.style.opacity = o.toFixed(3);
       t.el.style.pointerEvents = o > 0.35 ? 'auto' : 'none';
+
+      // start this dot pulsing the moment its line arrives from Miami
+      if (!t.pulsing) {
+        const startAt = pulseStartById[t.id];
+        if (startAt != null && introElapsed >= startAt) {
+          t.pulsing = true;
+          t.el.classList.add('pulsing');
+        }
+      }
     });
+
+    // Pulses only run while the globe is spinning on its own: hovering a point
+    // and dragging both switch autoRotate off, which pauses them mid-beat.
+    const pulseOn = controls.autoRotate && !stationHovered;
+    if (pulseOn !== pulsePlaying) {
+      pulsePlaying = pulseOn;
+      document.body.classList.toggle('pulse-paused', !pulseOn);
+    }
 
     // arcs: draw only the contiguous front-facing run of each leg, so a leg
     // retracts toward whichever end is still visible as the globe turns

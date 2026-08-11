@@ -34,6 +34,16 @@ window.ARCADIA_CONFIG = {
   markerEdgeFade: 0.22,    // how early dots fade as they near the rim
                            // (bigger = fade sooner)
 
+  // ---------- MARKER PULSE ----------
+  // Each dot starts pulsing the moment ITS line finishes travelling out from
+  // Miami (the hub starts as soon as the first line leaves). The pulse pauses
+  // whenever the globe isn't spinning — i.e. while hovering a point or dragging
+  // — and resumes, mid-beat, when it spins again.
+  pulseSeconds: 2.4,       // how long one pulse ring takes (bigger = slower)
+  pulseSpread: 2.8,        // how far the ring expands, x the dot size
+  pulseOpacity: 0.55,      // ring brightness at the start of each beat
+  pulseThickness: 2,       // ring thickness in px
+
   // ---------- HEX HALO ----------
   // The little hexagon cluster appears ONLY on the point you hover (while its
   // card is open) and hides again on mouse-leave. Drawn as crisp 3D geometry
