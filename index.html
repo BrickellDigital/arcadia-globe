@@ -255,7 +255,8 @@
     .htmlElement(d => {
       const el = document.createElement('div');
       el.className = 'station';
-      const title = d.title || `Arcadia Capital HQ (${d.city})`;
+      // only the hub (hq: true in data.js — Miami) is labelled "HQ"
+      const title = d.title || `Arcadia Capital ${d.hq ? 'HQ ' : ''}(${d.city})`;
       el.innerHTML = `
         <div class="dot"></div>
         <div class="card">
