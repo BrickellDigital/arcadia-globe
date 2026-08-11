@@ -39,12 +39,15 @@ window.ARCADIA_CONFIG = {
   // card is open) and hides again on mouse-leave. Drawn as crisp 3D geometry
   // (thin OUTLINED rings, like the GEODNET globe) so it never pixelates, and
   // biased onto land — hexes over open water are mostly dropped.
+  // SIZED FOR THE REAL (fixed) CAMERA: at globeAltitude 1.5 a res-3 hex is only
+  // ~7 screen px and its outline goes sub-pixel = invisible. Res 2 + a thicker
+  // ring keeps the outlines clearly visible at the product zoom.
   hexColor: '#52B9E0',       // Figma blue
   hexRes: 3,                 // H3 resolution of the halo cells (higher = smaller hexes)
-  hexRings: 2,               // rings of hexes around the point (1=7 cells, 2=19)
-  hexLineInset: 0.13,         // outline thickness, as the fraction of the hex the
+  hexRings: 1,               // rings of hexes around the point (1=7 cells, 2=19)
+  hexLineInset: 0.13,        // outline thickness, as the fraction of the hex the
                              // ring band covers (bigger = thicker outline)
-  hexOpacity: 0.85,          // overall halo strength when shown (never fully solid)
+  hexOpacity: 0.75,          // overall halo strength when shown (never fully solid)
   // The cluster favours LAND and is deliberately uneven (no two cities alike):
   hexSeaChance: 0.3,         // chance a neighbouring hex over open water is kept
   hexDropChance: 0.15,       // chance an inner land hex is skipped (organic look)

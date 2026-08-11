@@ -106,8 +106,10 @@
 
 <script src="libs/globe.gl.min.js"></script>
 <script src="libs/h3-js.umd.js"></script>
-<script src="config.js"></script>
-<script src="data.js"></script>
+<!-- version query = cache-buster: bump it whenever config/data change, or a
+     visitor's browser may keep serving a stale cached copy of these files -->
+<script src="config.js?v=2"></script>
+<script src="data.js?v=2"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -244,8 +246,10 @@
   document.documentElement.style.setProperty('--marker-size', C.markerSize + 'px');
   const stationTrackers = [];
   // hex halo is shown only on the hovered point; these are wired up once the
-  // globe is ready (see buildHexHalo below)
-  let hexShowAt = null, hexHide = null, sunLight = null;
+  // globe is ready (see buildHexHalo below). hoveredPoint remembers what the
+  // mouse is on so a hover that starts BEFORE the globe finishes loading still
+  // gets its halo the moment the hex system comes online (no silent skip).
+  let hexShowAt = null, hexHide = null, sunLight = null, hoveredPoint = null;
 
   globe
     .htmlElementsData(DATA.points)
@@ -283,12 +287,14 @@
         else if (cx + half > window.innerWidth) shift = window.innerWidth - half - cx;
         card.style.setProperty('--shift', shift + 'px');
         card.classList.toggle('below', r.y < 150);
+        hoveredPoint = d;
         if (hexShowAt) hexShowAt(d);   // hex halo appears on this point only
       });
       el.addEventListener('mouseleave', () => {
         stationHovered = false;
         el.classList.remove('hovered');
         if (hoveredEl === el) hoveredEl = null;
+        if (hoveredPoint === d) hoveredPoint = null;
         scheduleResume();
         if (hexHide) hexHide();
       });
@@ -370,7 +376,6 @@
     let hexMesh = null;
     const hexAlt = 0.006;   // sits just above the surface
     const lerp3 = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
-    const hexRGB = new (new MatCtor().color.constructor)(C.hexColor);
     hexShowAt = (p) => {
       hexHide();
       // OUTLINED hexes (like the GEODNET globe): each cell is a thin ring band —
@@ -388,14 +393,12 @@
         if (inner.has(cell)) return land ? r > C.hexDropChance : r < C.hexSeaChance;
         return land && r < C.hexReachChance;   // the extra ring only grows over land
       });
-      const pos = [], col = [], idx = [];
+      const pos = [], idx = [];
       cells.forEach(cell => {
         const [clat, clng] = h3.cellToLatLng(cell);
         const cen = globe.getCoords(clat, clng, hexAlt);
         const bnd = h3.cellToBoundary(cell).map(([la, ln]) => globe.getCoords(la, ln, hexAlt));
         const t = C.hexLineInset * (0.75 + 0.5 * hash01(cell + 'w'));   // thickness jitter
-        const bright = 0.7 + 0.3 * hash01(cell + 'b');                  // brightness jitter
-        const startVert = pos.length / 3;
         for (let i = 0; i < bnd.length; i++) {
           const o1 = bnd[i], o2 = bnd[(i + 1) % bnd.length];
           const i1 = lerp3(o1, cen, t), i2 = lerp3(o2, cen, t);
@@ -405,24 +408,26 @@
           idx.push(base, base + 1, base + 2, base, base + 2, base + 1,
                    base, base + 2, base + 3, base, base + 3, base + 2);
         }
-        for (let v = startVert; v < pos.length / 3; v++) {
-          col.push(hexRGB.r * bright, hexRGB.g * bright, hexRGB.b * bright);
-        }
       });
       const geo = new GeoCtor();
       geo.setAttribute('position', new AttrCtor(new Float32Array(pos), 3));
-      geo.setAttribute('color', new AttrCtor(new Float32Array(col), 3));
       geo.setIndex(idx);
       geo.computeVertexNormals();
+      // Emissive-only = the exact Figma colour, unaffected by scene lighting.
+      // depthTest OFF: the halo hugs the surface (~0.6 units above it) and the
+      // real camera's extreme near/far planes make the depth test unreliable at
+      // the product distance (the halo passed close-up but vanished at full
+      // view). It only ever exists on a hovered — therefore front-facing —
+      // city, so drawing it depth-free on top is safe.
       const mat = new MatCtor();
-      mat.color.set('#ffffff');
-      mat.emissive.set('#000000');
-      mat.vertexColors = true;
+      mat.color.set('#000000');
+      mat.emissive.set(C.hexColor);
       mat.transparent = true;
       mat.opacity = C.hexOpacity;
       mat.depthWrite = false;
+      mat.depthTest = false;
       hexMesh = new globeMesh.constructor(geo, mat);
-      hexMesh.renderOrder = 3;
+      hexMesh.renderOrder = 5;   // above the arcs — always on top
       globeMesh.parent.add(hexMesh);
     };
     hexHide = () => {
@@ -525,6 +530,9 @@
     // start the intro clock now — the spokes exist from this moment, so the
     // stagger plays out fully even if the earth texture took a while to load
     introElapsed = 0;
+
+    // if the user is ALREADY hovering a marker (slow load), show its halo now
+    if (hoveredPoint) hexShowAt(hoveredPoint);
 
     window.__arcadia = {
       globe, controls, arcLegs, hexShowAt, hexHide,

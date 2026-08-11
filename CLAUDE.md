@@ -156,6 +156,17 @@ When real data arrives, only this file changes.
 6. Same-origin iframe pause uses an IntersectionObserver created **in the parent
    window** watching `frameElement` (an iframe can't see host scrolling). Falls
    back to tab-visibility for cross-origin.
+7. **Verify overlays at the PRODUCT camera, not a close-up.** The hex halo
+   "didn't render" for a whole debugging round: it was rendering all along, but
+   at the real fixed camera the res-3 cells' outline rings were ~0.5–0.9 px wide
+   and anti-aliasing erased them. Close-up verification cameras magnified the
+   rings and hid the bug. Sizing rule at `globeAltitude 1.5`: res-2 cells with
+   `hexLineInset ≥ ~0.2` ≈ 2–3 px lines. (The halo material is also emissive
+   with `depthTest: false` — exact colour regardless of lighting, immune to the
+   real camera's extreme near/far depth precision.)
+8. **Cache-bust `config.js`/`data.js`** — browsers happily serve stale cached
+   copies (locally AND on Amplify), so config edits silently don't load. The
+   script tags carry `?v=N`; bump N whenever those files change.
 
 ## Known follow-ups / things the client still owes
 
