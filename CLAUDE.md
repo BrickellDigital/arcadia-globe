@@ -39,8 +39,18 @@ rotation-driven arcs**:
 - **Even lighting, no dark side.** The sun (DirectionalLight) is repositioned onto
   the camera every frame, so the visible face is always lit; ambient fills the
   rest. There is no rotating day/night terminator (the "too dark" complaint).
-- **No all-over hex grid.** Each point gets a small hex halo that appears ONLY
-  while that point is hovered (its card open) and hides on mouse-leave.
+- **No all-over hex grid.** Each point gets a small OUTLINED hex halo (thin ring
+  bands, the GEODNET look) that appears ONLY while that point is hovered and
+  hides on mouse-leave. It is crisp 3D geometry, not a texture (a canvas texture
+  pixelates on this fixed close globe); it is **land-biased** (cells over open
+  water mostly dropped via a lookup on the cloud-free `earth-day.jpg`, and the
+  cluster can reach one extra ring over land) and per-cell hash jitter varies
+  outline thickness/brightness so no two cities' halos match.
+- **Staggered intro:** on load each spoke draws itself out of Miami at its own
+  stable moment (`introHoldSeconds` + hash × `introSpreadSeconds`, over
+  `introLegSeconds`), then the normal rotation behaviour takes over. The intro
+  clock starts when the arcs are built (not at script start) and is advanced by
+  frame dt. QA: `__arcadia.replayIntro()`, `.setIntro(t)`, `.step(dt)`.
 - **Arcs = spider-web from the Miami hub** (`DATA.hub`): a spoke joins Miami to
   every other point. Each spoke draws/retracts by rotation like Globe 2 (per-leg
   by endpoint visibility). (Set `hub: null` + a `chain` array in data.js to go

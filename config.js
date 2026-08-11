@@ -36,14 +36,27 @@ window.ARCADIA_CONFIG = {
 
   // ---------- HEX HALO ----------
   // The little hexagon cluster appears ONLY on the point you hover (while its
-  // card is open) and hides again on mouse-leave. It is never shown otherwise.
+  // card is open) and hides again on mouse-leave. Drawn as crisp 3D geometry
+  // (thin OUTLINED rings, like the GEODNET globe) so it never pixelates, and
+  // biased onto land — hexes over open water are mostly dropped.
   hexColor: '#52B9E0',       // Figma blue
   hexRes: 3,                 // H3 resolution of the halo cells (higher = smaller hexes)
   hexRings: 2,               // rings of hexes around the point (1=7 cells, 2=19)
-  hexLineWidth: 1.4,         // hex outline thickness in texture px
-  hexLineAlpha: 0.9,         // outline opacity within the halo
-  hexFillAlpha: 0.22,        // filled-hexagon opacity within the halo
-  hexOpacity: 0.55,          // overall halo strength when shown (never fully solid)
+  hexLineInset: 0.13,         // outline thickness, as the fraction of the hex the
+                             // ring band covers (bigger = thicker outline)
+  hexOpacity: 0.85,          // overall halo strength when shown (never fully solid)
+  // The cluster favours LAND and is deliberately uneven (no two cities alike):
+  hexSeaChance: 0.3,         // chance a neighbouring hex over open water is kept
+  hexDropChance: 0.15,       // chance an inner land hex is skipped (organic look)
+  hexReachChance: 0.5,       // chance the cluster reaches one EXTRA ring over land
+
+  // ---------- INTRO (on load) ----------
+  // The spokes don't all appear at once: each line draws itself out of Miami
+  // at its own moment shortly after load ("connect dynamically at different
+  // times"). Once the intro is over, rotation behaviour is unchanged.
+  introHoldSeconds: 0.4,     // quiet beat before the first line starts
+  introSpreadSeconds: 2.2,   // window over which the lines pick their start moments
+  introLegSeconds: 1.1,      // how long one line takes to draw out to its city
 
   // ---------- MOVEMENT (rotate only — the globe does NOT zoom) ----------
   autoRotateSpeed: 0.7,         // idle spin speed (0.2 slow -> 2 fast)
@@ -52,7 +65,9 @@ window.ARCADIA_CONFIG = {
   globeAltitude: 1.5,           // fixed camera distance (globe radius = 1; smaller = larger globe)
 
   // ---------- ARCS (spider-web: every point connects to the Miami hub) ----------
-  arcColor: '#74C2D6',       // Figma arc blue
+  // The line is a LINEAR GRADIENT along its length (Figma stroke):
+  arcColorStart: '#74C2D6',  // colour at the Miami hub end
+  arcColorEnd:   '#FFFFFF',  // colour at each destination city end
   arcOpacity: 0.95,          // line opacity
   arcThickness: 0.2,         // line thickness in globe-units (bigger = thicker)
   arcLift: 0.1,              // how high the line arcs above the surface
