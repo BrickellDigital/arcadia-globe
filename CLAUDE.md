@@ -181,13 +181,14 @@ When real data arrives, only this file changes.
 
 ## Known follow-ups / things the client still owes
 
-- **Card photos for the new cities.** Only the ~13 cities that were in the Figma
-  have photos (`assets/cities/`). Seattle, Charlotte, London, Frankfurt, Madrid,
-  Barcelona, Paris, Amsterdam, Tel Aviv, Sydney, Melbourne, Auckland have none
-  yet, so their cards render text-only. Drop `<slug>.jpg` files in to fill them.
-- **`assets/cities/sao-paulo.jpg` is the wrong city** — the photo embedded in
-  the Figma São Paulo card is actually St Paul's Cathedral, London (a
-  "São Paulo" = "Saint Paul" sourcing mix-up in the design). Replace it.
+- ~~Card photos for the new cities~~ **DONE** — all 26 offices now have a photo
+  in `assets/cities/`. The client supplied the 13 that were missing (incl. a
+  correct São Paulo, replacing the St Paul's-Cathedral mix-up from the Figma).
+  **Adding more: always downscale first** — the supplied originals were 2–10 MB
+  each (54 MB total) for a card that displays at 140×100. House style is
+  **max 600px wide, JPEG quality 82, ~30–90 KB** (use `ImageOps.exif_transpose`
+  so phone photos aren't sideways). Filenames are the ASCII slug from data.js
+  (`sao-paulo.jpg`, not `são-paulo.jpg`).
 - **Card label.** Every card reads `Arcadia Capital HQ (City)` because that is the
   literal Figma card text; with 25 offices "HQ" on each may want changing (it's a
   one-line edit in `index.html`'s `htmlElement` template).
