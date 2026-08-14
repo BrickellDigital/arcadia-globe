@@ -137,8 +137,8 @@
 <script src="libs/h3-js.umd.js"></script>
 <!-- version query = cache-buster: bump it whenever config/data change, or a
      visitor's browser may keep serving a stale cached copy of these files -->
-<script src="config.js?v=3"></script>
-<script src="data.js?v=3"></script>
+<script src="config.js?v=5"></script>
+<script src="data.js?v=5"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -335,6 +335,15 @@
       // start each dot's pulse at a different point in the cycle (negative
       // delay) so the markers never throb in unison
       el.style.setProperty('--pulse-delay', (-hash01(d.id) * C.pulseSeconds).toFixed(2) + 's');
+
+      // dot tier: HQ (amber, larger) > key office (brand cyan) > the rest (white).
+      // Set on the station element, so the dot AND its pulse ring pick it up.
+      if (d.hq) {
+        el.style.setProperty('--marker-color', C.markerColorHq);
+        el.style.setProperty('--marker-size', C.markerSizeHq + 'px');
+      } else if (d.key) {
+        el.style.setProperty('--marker-color', C.markerColorKey);
+      }
 
       const pos = globe.getCoords(d.lat, d.lng, 0.012);
       const len = Math.hypot(pos.x, pos.y, pos.z) || 1;

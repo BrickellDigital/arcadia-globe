@@ -85,10 +85,15 @@ rotation-driven arcs**:
   clouds baked in). Lighting is set to absolute intensities (`ambientIntensity`,
   `sunIntensity`); the sun light's position is copied onto the camera each frame
   (`sunFollowsCamera`) so there is no dark side.
-- **Markers:** white CSS dots (`.dot`) — a crisp white circle + subtle halo ring
-  (`--marker-halo`, from the Figma), **no pulse** (the design's dots are static),
-  **fixed size** (`--marker-size`; no zoom to scale to). A rAF loop only fades
-  each marker as its spot rotates toward the rim (`markerEdgeFade`).
+- **Markers:** CSS dots (`.dot`) — a crisp circle + subtle halo ring
+  (`--marker-halo`, from the Figma), **fixed size** (no zoom to scale to). A rAF
+  loop only fades each marker as its spot rotates toward the rim
+  (`markerEdgeFade`). **Three colour tiers**, set per-station in `htmlElement`
+  from flags in data.js: `hq: true` (Miami) → amber `markerColorHq` at
+  `markerSizeHq`, the only warm dot on a cool globe; `key: true` (SF, LA, Dallas,
+  New York, Boston) → `markerColorKey`, the same blue as the hex halo; everything
+  else → white `markerColor`. The colour is set on the **station element**, not
+  the dot, so the pulse ring inherits it.
 - **Hover cards (match the Figma "Link" card):** white, **1px solid `#223e5c`
   border**, ~8px radius, soft drop-shadow; a **140×100 city photo** inset 9px on
   the left, 16px gap, then the title **`Arcadia Capital HQ (City)`** in
@@ -181,7 +186,7 @@ When real data arrives, only this file changes.
 
 ## Known follow-ups / things the client still owes
 
-- ~~Card photos for the new cities~~ **DONE** — all 26 offices now have a photo
+- ~~Card photos~~ **DONE** — all 27 offices have a photo
   in `assets/cities/`. The client supplied the 13 that were missing (incl. a
   correct São Paulo, replacing the St Paul's-Cathedral mix-up from the Figma).
   **Adding more: always downscale first** — the supplied originals were 2–10 MB

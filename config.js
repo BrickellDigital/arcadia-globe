@@ -27,10 +27,17 @@ window.ARCADIA_CONFIG = {
   atmosphereColor: '#9fc4ff',   // soft halo around the globe
   atmosphereThickness: 0.15,
 
-  // ---------- MARKERS (the white dots, from the Figma) ----------
-  markerColor: '#ffffff',
+  // ---------- MARKERS (the dots) ----------
+  // Three tiers, so the network reads at a glance:
+  //   HQ  (Miami, `hq: true` in data.js)      — warm amber, the only warm dot
+  //   key (`key: true` in data.js)            — brand cyan
+  //   the rest                                — white, as in the Figma
+  markerColor: '#ffffff',        // default dot
+  markerColorKey: '#52B9E0',     // the key offices (same blue as the hex halo)
+  markerColorHq: '#FFC24D',      // the Miami HQ — unique on a cool-toned globe
   markerHalo: 'rgba(255,255,255,0.18)',  // subtle halo ring (Figma white ~16-18%)
   markerSize: 13,          // dot diameter in px (fixed — the globe no longer zooms)
+  markerSizeHq: 17,        // HQ dot is a little larger as well as a different colour
   markerEdgeFade: 0.22,    // how early dots fade as they near the rim
                            // (bigger = fade sooner)
 
@@ -72,7 +79,8 @@ window.ARCADIA_CONFIG = {
   introLegSeconds: 1.1,      // how long one line takes to draw out to its city
 
   // ---------- MOVEMENT (rotate only — the globe does NOT zoom) ----------
-  autoRotateSpeed: 0.7,         // idle spin speed (0.2 slow -> 2 fast)
+  autoRotateSpeed: -0.7,        // idle spin speed (0.2 slow -> 2 fast).
+                                // NEGATIVE = spins the other way (west->east).
   resumeSpinAfterSeconds: 0.5,  // wait after the user lets go, then spin again
   rotateSpeed: 0.5,             // drag rotation sensitivity
   globeAltitude: 1.5,           // fixed camera distance (globe radius = 1; smaller = larger globe)

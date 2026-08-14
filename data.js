@@ -23,17 +23,17 @@ window.ARCADIA_DATA = {
     // North America — West
     { id: 'vancouver',     city: 'Vancouver',     lat:  49.28, lng: -123.12, photo: 'assets/cities/vancouver.jpg' },
     { id: 'seattle',       city: 'Seattle',       lat:  47.61, lng: -122.33, photo: 'assets/cities/seattle.jpg' },
-    { id: 'san-francisco', city: 'San Francisco', lat:  37.77, lng: -122.42, photo: 'assets/cities/san-francisco.jpg' },
-    { id: 'los-angeles',   city: 'Los Angeles',   lat:  34.05, lng: -118.24, photo: 'assets/cities/los-angeles.jpg' },
+    { id: 'san-francisco', city: 'San Francisco', key: true, lat: 37.77, lng: -122.42, photo: 'assets/cities/san-francisco.jpg' },
+    { id: 'los-angeles',   city: 'Los Angeles',   key: true, lat: 34.05, lng: -118.24, photo: 'assets/cities/los-angeles.jpg' },
     // North America — Central / East
     { id: 'denver',        city: 'Denver',        lat:  39.74, lng: -104.99, photo: 'assets/cities/denver.jpg' },
-    { id: 'dallas',        city: 'Dallas',        lat:  32.78, lng:  -96.80, photo: 'assets/cities/dallas.jpg' },
+    { id: 'dallas',        city: 'Dallas',        key: true, lat: 32.78, lng: -96.80, photo: 'assets/cities/dallas.jpg' },
     { id: 'mexico-city',   city: 'Mexico City',   lat:  19.43, lng:  -99.13, photo: 'assets/cities/mexico-city.jpg' },
     { id: 'chicago',       city: 'Chicago',       lat:  41.88, lng:  -87.63, photo: 'assets/cities/chicago.jpg' },
     { id: 'charlotte',     city: 'Charlotte',     lat:  35.23, lng:  -80.84, photo: 'assets/cities/charlotte.jpg' },
     { id: 'toronto',       city: 'Toronto',       lat:  43.65, lng:  -79.38, photo: 'assets/cities/toronto.jpg' },
-    { id: 'new-york',      city: 'New York',      lat:  40.71, lng:  -74.01, photo: 'assets/cities/new-york.jpg' },
-    { id: 'boston',        city: 'Boston',        lat:  42.36, lng:  -71.06, photo: 'assets/cities/boston.jpg' },
+    { id: 'new-york',      city: 'New York',      key: true, lat: 40.71, lng: -74.01, photo: 'assets/cities/new-york.jpg' },
+    { id: 'boston',        city: 'Boston',        key: true, lat: 42.36, lng: -71.06, photo: 'assets/cities/boston.jpg' },
     // South America
     { id: 'santiago',      city: 'Santiago',      lat: -33.45, lng:  -70.67, photo: 'assets/cities/santiago.jpg' },
     { id: 'buenos-aires',  city: 'Buenos Aires',  lat: -34.60, lng:  -58.38, photo: 'assets/cities/buenos-aires.jpg' },
@@ -47,6 +47,9 @@ window.ARCADIA_DATA = {
     { id: 'madrid',        city: 'Madrid',        lat:  40.42, lng:   -3.70, photo: 'assets/cities/madrid.jpg' },
     // Middle East
     { id: 'tel-aviv',      city: 'Tel Aviv',      lat:  32.08, lng:   34.78, photo: 'assets/cities/tel-aviv.jpg' },
+    // Africa — photo still to come; the card shows text-only until the file
+    // exists, so just drop cape-town.jpg into assets/cities/ when it arrives.
+    { id: 'cape-town',     city: 'Cape Town',     lat: -33.92, lng:   18.42, photo: 'assets/cities/cape-town.jpg' },
     // Oceania
     { id: 'sydney',        city: 'Sydney',        lat: -33.87, lng:  151.21, photo: 'assets/cities/sydney.jpg' },
     { id: 'melbourne',     city: 'Melbourne',     lat: -37.81, lng:  144.96, photo: 'assets/cities/melbourne.jpg' },
