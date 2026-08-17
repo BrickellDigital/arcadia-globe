@@ -24,7 +24,12 @@ window.ARCADIA_CONFIG = {
   sunFollowsCamera: true,  // keep the lit side facing the viewer (no rotating dark side)
 
   // ---------- ATMOSPHERE ----------
-  atmosphereColor: '#9fc4ff',   // soft halo around the globe
+  // OFF by default. The atmosphere is a soft blue halo painted in a wide ring
+  // around the globe; on a white host page it reads as a tinted rectangle
+  // behind the widget ("the globe has a background colour"), because it covers
+  // ~13% of the frame with a faint wash. Set true to bring the glow back.
+  showAtmosphere: false,
+  atmosphereColor: '#9fc4ff',   // soft halo around the globe (when enabled)
   atmosphereThickness: 0.15,
 
   // ---------- MARKERS (the dots) ----------
@@ -93,7 +98,7 @@ window.ARCADIA_CONFIG = {
   arcThickness: 0.2,         // line thickness in globe-units (bigger = thicker)
   arcLift: 0.1,              // how high the line arcs above the surface
                              // (lower = hugs the globe, so lines don't float past the rim)
-  arcFacingHide: 0.27,       // a point counts as "hidden" below this front-facing amount
+  arcFacingHide: 0.31,       // a point counts as "hidden" below this front-facing amount
                              // (bigger = lines retract onto the visible face sooner, so the
                              //  travelling end never lingers "cut off" at the edge)
 };

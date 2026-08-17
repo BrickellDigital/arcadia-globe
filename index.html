@@ -137,8 +137,8 @@
 <script src="libs/h3-js.umd.js"></script>
 <!-- version query = cache-buster: bump it whenever config/data change, or a
      visitor's browser may keep serving a stale cached copy of these files -->
-<script src="config.js?v=5"></script>
-<script src="data.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="data.js?v=6"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -205,7 +205,7 @@
   const globe = new Globe(document.getElementById('globe'))
     .globeImageUrl(C.earthTexture)
     .backgroundColor('rgba(0,0,0,0)')
-    .showAtmosphere(true)
+    .showAtmosphere(C.showAtmosphere === true)   // off by default (see config.js)
     .atmosphereColor(C.atmosphereColor)
     .atmosphereAltitude(C.atmosphereThickness);
 

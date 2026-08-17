@@ -85,6 +85,15 @@ rotation-driven arcs**:
   clouds baked in). Lighting is set to absolute intensities (`ambientIntensity`,
   `sunIntensity`); the sun light's position is copied onto the camera each frame
   (`sunFollowsCamera`) so there is no dark side.
+- **Atmosphere is OFF** (`showAtmosphere: false`). It looks like a harmless soft
+  halo, but globe.gl paints it as a faint wash across a wide ring — measured at
+  **13.2% of the frame** at alpha 1–39. Over a dark page that's invisible; over
+  a WHITE host page (Arcadia's site) it reads as a tinted rectangle behind the
+  iframe, and the client reported it as "the globe has a background colour".
+  With it off, every pixel outside the globe is alpha 0 (verified 0% tint) and
+  the edge sits crisply on white. **If a "background" is ever reported again,
+  check this before the CSS** — `pageBackground`/body/canvas were all already
+  transparent; the halo was the culprit.
 - **Markers:** CSS dots (`.dot`) — a crisp circle + subtle halo ring
   (`--marker-halo`, from the Figma), **fixed size** (no zoom to scale to). A rAF
   loop only fades each marker as its spot rotates toward the rim
