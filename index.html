@@ -137,8 +137,8 @@
 <script src="libs/h3-js.umd.js"></script>
 <!-- version query = cache-buster: bump it whenever config/data change, or a
      visitor's browser may keep serving a stale cached copy of these files -->
-<script src="config.js?v=6"></script>
-<script src="data.js?v=6"></script>
+<script src="config.js?v=8"></script>
+<script src="data.js?v=8"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -486,18 +486,41 @@
 
     // ---- the single continuous arc chain ----
     (function buildArcChain() {
-      const R = 100, M = 30, K = 6, perRing = K * 6;
+      const R = 100, K = 6;
       const byId = Object.fromEntries(DATA.points.map(p => [p.id, p]));
-      const arcMat = new MatCtor();
-      arcMat.color.set('#ffffff');
-      arcMat.emissive.set('#000000');
-      arcMat.vertexColors = true;   // gradient carried in a per-vertex 'color' attribute
-      arcMat.transparent = true;
-      arcMat.opacity = C.arcOpacity;
-      arcMat.depthWrite = false;
-      // grab the Color ctor from the fresh arc material (globe.gl's own globe
+
+      // One material per leg, because each leg needs its OWN reveal uniforms.
+      // The reveal is done in the shader (a continuous float head) rather than
+      // by clipping geometry — see the note on smoothness in CLAUDE.md.
+      function makeArcMaterial(legRef) {
+        const mat = new MatCtor();
+        mat.color.set('#ffffff');
+        mat.emissive.set('#000000');
+        mat.vertexColors = true;   // gradient carried in a per-vertex 'color' attribute
+        mat.transparent = true;
+        mat.opacity = C.arcOpacity;
+        mat.depthWrite = false;
+        // Inject the reveal into globe.gl's own material rather than writing a
+        // ShaderMaterial from scratch (there is no global THREE to build one).
+        // uHead = how far the line has travelled out of the hub (0..1);
+        // uVisStart/uVisEnd = the part currently on the near side of the globe.
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uHead = { value: 0 };
+          shader.uniforms.uVisStart = { value: 0 };
+          shader.uniforms.uVisEnd = { value: 1 };
+          shader.vertexShader = 'attribute float aT;\nvarying float vT;\n' +
+            shader.vertexShader.replace('void main() {', 'void main() {\n\tvT = aT;');
+          shader.fragmentShader = 'uniform float uHead;\nuniform float uVisStart;\nuniform float uVisEnd;\nvarying float vT;\n' +
+            shader.fragmentShader.replace('void main() {',
+              'void main() {\n\tif (vT > uHead || vT < uVisStart || vT > uVisEnd) discard;');
+          legRef.shader = shader;   // captured so the loop can drive the uniforms
+        };
+        return mat;
+      }
+
+      // grab the Color ctor from a fresh material (globe.gl's own globe
       // material has a null .color, so gmat.color.constructor would throw)
-      const ColorCtor = arcMat.color.constructor;
+      const ColorCtor = new MatCtor().color.constructor;
       const cStart = new ColorCtor(C.arcColorStart), cEnd = new ColorCtor(C.arcColorEnd);
 
       // Which points get joined by a leg:
@@ -518,6 +541,14 @@
         const B = new Vec3(cb.x, cb.y, cb.z).normalize();
         const angle = Math.acos(Math.max(-1, Math.min(1, A.dot(B)))) || 1e-3;
         const sinA = Math.sin(angle);
+
+        // Segment count is chosen so each segment stays comfortably LONGER than
+        // a screen pixel. The tube is only ~0.6px wide, so it relies on segments
+        // being long to cover pixel centres — chop a short leg into hundreds of
+        // pieces and every quad falls below a pixel and the GPU draws nothing at
+        // all. Long legs get more segments purely so the curve stays smooth.
+        const M = Math.max(16, Math.min(96,
+          Math.round((angle * R) / (C.arcSegmentLength || 3))));
 
         const cx = [], cy = [], cz = [], dx = [], dy = [], dz = [];
         const positions = new Float32Array((M + 1) * K * 3);
@@ -557,21 +588,31 @@
           const c = cStart.clone().lerp(cEnd, s / M);
           for (let k = 0; k < K; k++) { const ci = (s * K + k) * 3; colors[ci] = c.r; colors[ci + 1] = c.g; colors[ci + 2] = c.b; }
         }
+        // position along the tube (0 at the hub, 1 at the city) — the shader
+        // compares this against uHead / uVisStart / uVisEnd
+        const tAttr = new Float32Array((M + 1) * K);
+        for (let s = 0; s <= M; s++) for (let k = 0; k < K; k++) tAttr[s * K + k] = s / M;
+
         const geo = new GeoCtor();
         geo.setAttribute('position', new AttrCtor(positions, 3));
         geo.setAttribute('color', new AttrCtor(colors, 3));
+        geo.setAttribute('aT', new AttrCtor(tAttr, 1));
         geo.setIndex(index);
         geo.computeVertexNormals();
-        geo.setDrawRange(0, 0);
+        // NOTE: no setDrawRange — the whole tube is always submitted and the
+        // shader decides which part is visible. Clipping by draw range can only
+        // stop on a segment boundary, which is what made the travel look stepped.
 
-        const arcMesh = new globeMesh.constructor(geo, arcMat);
-        arcMesh.renderOrder = 4;
-        // parent to the globe group (like the cloud/hex shells) so the arcs
-        // track the globe if globe.gl scales it in during load
-        globeMesh.parent.add(arcMesh);
         // each spoke picks its own stable intro moment ("connect at different times")
         const introDelay = C.introHoldSeconds + hash01(bId) * C.introSpreadSeconds;
-        arcLegs.push({ geo, cx, cy, cz, dx, dy, dz, N: M + 1, perRing, introDelay, destId: bId });
+        const leg = { geo, cx, cy, cz, dx, dy, dz, N: M + 1, introDelay, destId: bId,
+                      facings: new Float32Array(M + 1), shader: null };
+        const arcMesh = new globeMesh.constructor(geo, makeArcMaterial(leg));
+        arcMesh.renderOrder = 4;
+        // parent to the globe group (like the hex shell) so the arcs track the
+        // globe if globe.gl scales it in during load
+        globeMesh.parent.add(arcMesh);
+        arcLegs.push(leg);
       }
 
       // When each city's dot should start pulsing: the moment its line lands.
@@ -645,26 +686,44 @@
     // retracts toward whichever end is still visible as the globe turns
     const hide = C.arcFacingHide;
     for (const leg of arcLegs) {
-      let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+      const sh = leg.shader;
+      if (!sh) continue;                      // shader compiles on first render
+      const f = leg.facings, last = leg.N - 1;
       for (let s = 0; s < leg.N; s++) {
         const tx = cam.x - leg.cx[s], ty = cam.y - leg.cy[s], tz = cam.z - leg.cz[s];
         const tl = Math.hypot(tx, ty, tz) || 1;
-        const facing = (leg.dx[s] * tx + leg.dy[s] * ty + leg.dz[s] * tz) / tl;
-        if (facing > hide) {
+        f[s] = (leg.dx[s] * tx + leg.dy[s] * ty + leg.dz[s] * tz) / tl;
+      }
+      // longest stretch of the leg that is on the near side of the globe
+      let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+      for (let s = 0; s < leg.N; s++) {
+        if (f[s] > hide) {
           if (curStart < 0) { curStart = s; curLen = 1; } else curLen++;
           if (curLen > bestLen) { bestLen = curLen; bestStart = curStart; }
         } else { curStart = -1; curLen = 0; }
       }
-      if (bestLen < 2) { leg.geo.setDrawRange(0, 0); continue; }
-      const gStart = bestStart;
-      let gEnd = bestStart + bestLen - 1; // inclusive rings
-      // intro: cap how far out of the hub this spoke has drawn so far
-      // (eased 0..1; reaches and stays at 1 once the intro is over)
-      const iq = Math.max(0, Math.min(1, (introElapsed - leg.introDelay) / C.introLegSeconds));
-      const eased = iq * iq * (3 - 2 * iq);
-      gEnd = Math.min(gEnd, Math.round(eased * (leg.N - 1)));
-      if (gEnd - gStart < 1) { leg.geo.setDrawRange(0, 0); continue; }
-      leg.geo.setDrawRange(gStart * leg.perRing, (gEnd - gStart) * leg.perRing);
+      if (bestLen < 2) { sh.uniforms.uVisStart.value = 1; sh.uniforms.uVisEnd.value = 1; continue; }
+      const bestEnd = bestStart + bestLen - 1;
+      // Refine both ends to SUB-segment precision by interpolating where the
+      // facing actually crosses the threshold — so the line glides off the rim
+      // instead of retracting a whole segment at a time.
+      const clamp01 = v => Math.max(0, Math.min(1, v));
+      let tStart = bestStart / last;
+      if (bestStart > 0) {
+        const a = f[bestStart - 1], b = f[bestStart];
+        tStart = (bestStart - 1 + clamp01((hide - a) / ((b - a) || 1))) / last;
+      }
+      let tEnd = bestEnd / last;
+      if (bestEnd < last) {
+        const a = f[bestEnd], b = f[bestEnd + 1];
+        tEnd = (bestEnd + clamp01((a - hide) / ((a - b) || 1))) / last;
+      }
+      sh.uniforms.uVisStart.value = tStart;
+      sh.uniforms.uVisEnd.value = tEnd;
+      // Intro head: continuous float, constant speed — no rounding anywhere, so
+      // it advances a fraction of a segment per frame instead of hopping.
+      sh.uniforms.uHead.value =
+        Math.max(0, Math.min(1, (introElapsed - leg.introDelay) / C.introLegSeconds));
     }
   }
 

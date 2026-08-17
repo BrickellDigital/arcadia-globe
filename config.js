@@ -82,6 +82,8 @@ window.ARCADIA_CONFIG = {
   introHoldSeconds: 0.4,     // quiet beat before the first line starts
   introSpreadSeconds: 2.2,   // window over which the lines pick their start moments
   introLegSeconds: 1.1,      // how long one line takes to draw out to its city
+                             // (constant speed — no easing, so it never stutters
+                             //  in the slow-in/slow-out zones)
 
   // ---------- MOVEMENT (rotate only — the globe does NOT zoom) ----------
   autoRotateSpeed: -0.7,        // idle spin speed (0.2 slow -> 2 fast).
@@ -96,9 +98,15 @@ window.ARCADIA_CONFIG = {
   arcColorEnd:   '#FFFFFF',  // colour at each destination city end
   arcOpacity: 0.95,          // line opacity
   arcThickness: 0.2,         // line thickness in globe-units (bigger = thicker)
+  // Target length of one tube segment, in globe units (globe radius = 100).
+  // This is a GEOMETRY dial, not an animation one — the travel is smoothed in
+  // the shader, so more segments buy nothing. Keep it comfortably above a
+  // screen pixel: the tube is very thin, so sub-pixel segments miss every pixel
+  // centre and the GPU drops them (the line then disappears entirely).
+  arcSegmentLength: 3,
   arcLift: 0.1,              // how high the line arcs above the surface
                              // (lower = hugs the globe, so lines don't float past the rim)
-  arcFacingHide: 0.31,       // a point counts as "hidden" below this front-facing amount
+  arcFacingHide: 0.35,       // a point counts as "hidden" below this front-facing amount
                              // (bigger = lines retract onto the visible face sooner, so the
                              //  travelling end never lingers "cut off" at the edge)
 };

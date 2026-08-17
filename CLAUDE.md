@@ -51,6 +51,27 @@ rotation-driven arcs**:
   `introLegSeconds`), then the normal rotation behaviour takes over. The intro
   clock starts when the arcs are built (not at script start) and is advanced by
   frame dt. QA: `__arcadia.replayIntro()`, `.setIntro(t)`, `.step(dt)`.
+- **Why the travel is smooth — the reveal is in the SHADER, like Globe 2.**
+  Each leg's material injects `uHead` / `uVisStart` / `uVisEnd` via
+  `onBeforeCompile` (there is no global THREE to build a ShaderMaterial from),
+  plus an `aT` attribute = 0..1 along the tube. The fragment shader discards
+  anything past the head or outside the visible window, so the head is a
+  **continuous float** — measured at ~1/3 of a segment per frame, i.e. it moves
+  *between* segment boundaries, 0% frozen frames, constant speed (linear, no
+  easing). Each leg needs its own material because the uniforms are per-leg.
+  **Do NOT go back to `setDrawRange` for this.** It can only stop on a segment
+  boundary; at 30 segments that froze the head on **53% of frames** ("moves,
+  breaks, moves, breaks").
+- **And do NOT fix that by adding segments — that makes the lines VANISH.**
+  The tube is only ~0.6px wide on screen, so it depends on segments being long
+  enough to cover pixel centres. Subdividing a short leg into hundreds of pieces
+  makes every quad sub-pixel in *both* directions and the rasteriser drops them
+  all: measured, tubes rendered at 30 and 60 segments and were **completely
+  invisible at 120+**, with perfectly valid geometry (no NaN, correct radius,
+  bounding sphere fine, frustum culling off — it simply produced zero fragments).
+  Hence `arcSegmentLength` (target ~3 globe units per segment, clamped 16–96
+  segments): a GEOMETRY dial for curve quality only. Segment count no longer
+  affects animation smoothness at all.
 - **Marker pulse:** each dot starts a pulsing ring the moment ITS line lands
   (`pulseStartById[id]` = that leg's `introDelay + introLegSeconds`; the hub
   starts at `introHoldSeconds`, since it is the source of every line). Pure CSS
