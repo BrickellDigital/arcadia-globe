@@ -3,27 +3,103 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Arcadia Globe — embed test</title>
+<title>Arcadia Globe — production size preview</title>
+<!--
+  Mirrors the REAL "Our relationships" section on
+  https://arcadia-new-staging.webflow.io/about-us so the globe can be checked
+  at the exact size it gets there WITHOUT deploying first.
+
+  On that page the iframe is `width:100%; aspect-ratio:1/1` inside a small
+  holder, so its size is set by the browser width. Measured on the live page:
+      1920 / 1440 -> 323px      1280 / 991 -> 292px
+      767         -> 294px      375 (phone) -> 279px
+  The globe is never bigger than ~326px there — which is why the full-size
+  318px hover card had to shrink. Use the buttons to switch sizes.
+-->
 <style>
-  body { margin: 0; font-family: -apple-system, 'Segoe UI', sans-serif; color: #1a2233; background: #fff; }
-  .filler { min-height: 120vh; display: flex; align-items: center; justify-content: center;
-            font-size: 24px; color: #8a97ab; background: #f3f6fb; }
-  .filler.alt { background: #eaf0f8; }
-  .hero { position: relative; height: 100vh; background: #ffffff; }
-  /* the globe iframe fills the hero; nothing wrapping it sets a background,
-     so a transparent globe blends straight into the page */
-  iframe { border: 0; width: 100%; height: 100%; display: block; }
-  .label { position: absolute; top: 16px; left: 20px; font-size: 13px; color: #9aa7ba; z-index: 2; }
+  :root { --ink: #0a0a0a; --muted: #6b7789; --line: #e3e8ef; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink);
+         font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
+         align-items: center; padding: 10px 16px; background: #fff;
+         border-bottom: 1px solid var(--line); font-size: 13px; }
+  .bar b { font-weight: 600; margin-right: 4px; }
+  .bar button { font: inherit; padding: 5px 11px; border: 1px solid #c6d0dd; background: #fff;
+                border-radius: 999px; cursor: pointer; color: #26364d; }
+  .bar button:hover { border-color: #8fa6c2; }
+  .bar button[aria-pressed="true"] { background: #223e5c; border-color: #223e5c; color: #fff; }
+  .bar .note { color: var(--muted); margin-left: auto; }
+
+  /* --- the Arcadia section, rebuilt --- */
+  .section { padding: 64px 24px; }
+  .wrap { max-width: 960px; margin: 0 auto; display: flex; gap: 40px; align-items: center;
+          flex-wrap: wrap; justify-content: center; }
+  .copy { flex: 1 1 320px; max-width: 420px; }
+  .copy .kicker { font-size: 15px; color: #3d4a5b; margin-bottom: 14px; }
+  .copy h2 { font-size: 34px; line-height: 1.22; font-weight: 400; margin: 0; letter-spacing: -0.4px; }
+  .right { flex: 0 0 auto; display: flex; justify-content: center; }
+
+  /* the thin ring around the globe on the real page (holder ≈ 1.37x the iframe) */
+  .ring { position: relative; display: grid; place-items: center;
+          border: 1px solid var(--line); border-radius: 50%; }
+  .frame { border: 0; display: block; background: transparent; }
+  .frame.outline { outline: 1px dashed #c9d4e2; outline-offset: 0; }
+
+  .filler { min-height: 110vh; display: flex; align-items: center; justify-content: center;
+            font-size: 18px; color: #93a0b3; background: #f5f8fc; }
 </style>
 </head>
 <body>
-  <!-- Filler must be TALLER than the viewport so the scroll-out-of-view pause
-       can be exercised (the globe should stop rendering when scrolled away). -->
-  <div class="filler">↓ scroll down to the globe ↓</div>
-  <section class="hero">
-    <span class="label">Arcadia Globe (embedded via one &lt;iframe&gt;)</span>
-    <iframe src="index.html" title="Arcadia Globe" loading="lazy"></iframe>
-  </section>
-  <div class="filler alt">↑ scroll back up — the globe pauses when off-screen ↑</div>
+
+<div class="bar">
+  <b>Globe frame:</b>
+  <button data-w="323" aria-pressed="true">323px — desktop 1440/1920</button>
+  <button data-w="292">292px — laptop 1280</button>
+  <button data-w="279">279px — phone 375</button>
+  <button data-w="480">480px — bigger, if they resize it</button>
+  <label style="margin-left:6px;"><input type="checkbox" id="edge" checked> show frame edge</label>
+  <span class="note" id="readout"></span>
+</div>
+
+<section class="section">
+  <div class="wrap">
+    <div class="copy">
+      <div class="kicker">Our relationships</div>
+      <h2>Arcadia Capital is the premier strategic advisor and investment bank to
+          emerging and established leaders in the tech and tech services ecosystem</h2>
+    </div>
+    <div class="right">
+      <div class="ring" id="ring">
+        <iframe class="frame outline" id="frame" src="index.html" title="Arcadia Globe" loading="lazy"></iframe>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="filler">↓ scroll past the globe — it should stop rendering while off-screen ↓</div>
+
+<script>
+  const frame = document.getElementById('frame');
+  const ring = document.getElementById('ring');
+  const readout = document.getElementById('readout');
+  const buttons = [...document.querySelectorAll('.bar button')];
+
+  function setSize(w) {
+    frame.style.width = w + 'px';
+    frame.style.height = w + 'px';
+    // the live page's holder is about 1.37x the iframe
+    const r = Math.round(w * 1.371);
+    ring.style.width = r + 'px';
+    ring.style.height = r + 'px';
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === w)));
+    readout.textContent = `iframe ${w}x${w} — the hover card must stay inside this box`;
+  }
+  buttons.forEach(b => b.addEventListener('click', () => setSize(+b.dataset.w)));
+  document.getElementById('edge').addEventListener('change', e =>
+    frame.classList.toggle('outline', e.target.checked));
+  setSize(323);
+</script>
 </body>
 </html>

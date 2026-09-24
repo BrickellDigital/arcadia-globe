@@ -115,6 +115,34 @@ rotation-driven arcs**:
   the edge sits crisply on white. **If a "background" is ever reported again,
   check this before the CSS** — `pageBackground`/body/canvas were all already
   transparent; the halo was the culprit.
+- **THE EMBED IS SMALL — design for ~280-330px, not for a full page.** On
+  `arcadia-new-staging.webflow.io/about-us` the iframe is
+  `width:100%; aspect-ratio:1/1` inside a small holder, so the globe is only:
+  **323px** at 1440/1920, **292px** at 1280/991, 294px at 767, **279px** on a
+  375px phone. It is never bigger than ~326px. The full Figma hover card is
+  318px — i.e. as wide as the whole frame — so it was cut off at the edges and
+  no amount of nudging could fix it (the client reported this).
+  **The card SCALES CONTINUOUSLY with the frame** — `sizeCards()` sets every
+  card dimension as a CSS variable from `min(innerWidth, innerHeight)`, on load
+  and on resize, so a smaller globe always means a smaller card at ANY width
+  (the client asked for this explicitly; a breakpoint is not enough). Full
+  Figma size at `cardFullFrame` (450px) and above, floored at `cardMinScale`.
+  Measured: 279px frame -> 230x75 card, 323px -> 253x87, 548px -> full 318x120.
+  Two details that are easy to get wrong:
+  - **The text box follows the TYPE scale, not the box scale.** Type shrinks on
+    a gentler curve (`t = 0.62 + 0.38s`) so small cards stay readable; scaling
+    the title's width by `s` then makes the relatively-larger type wrap onto
+    three lines. Both use `t`.
+  - **Check any card change at these sizes, not full-screen.** `index.html`
+    always fills its window, so opening it directly tells you nothing about the
+    embed. `embed-test.html` rebuilds the Arcadia section with buttons for each
+    real frame size — that is how to see production without deploying.
+  Note most cities sit in the TOP THIRD of the frame at this size (the camera
+  sits at lat 15 and the offices are mostly northern), so the card usually
+  flips below its dot. That is correct: it needs ~118px of clearance above.
+  The flip test must measure the **dot's** rect — `el.getBoundingClientRect()`
+  is the whole `.station` box, which already contains the card sitting above
+  the dot, so its top is a card-height too high and everything flipped.
 - **Markers:** CSS dots (`.dot`) — a crisp circle + subtle halo ring
   (`--marker-halo`, from the Figma), **fixed size** (no zoom to scale to). A rAF
   loop only fades each marker as its spot rotates toward the rim

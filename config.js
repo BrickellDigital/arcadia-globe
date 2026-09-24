@@ -46,6 +46,14 @@ window.ARCADIA_CONFIG = {
   markerEdgeFade: 0.22,    // how early dots fade as they near the rim
                            // (bigger = fade sooner)
 
+  // ---------- HOVER CARD SIZE ----------
+  // The card scales with the globe: shrink the frame and it shrinks too, at
+  // any width. It matters because the globe is embedded small on the Arcadia
+  // site (~280-330px), where a full-size card is as wide as the whole frame.
+  cardFullFrame: 450,      // frame width (px) at which the card is FULL Figma
+                           // size; below this it scales down proportionally
+  cardMinScale: 0.6,       // never shrink past this, so it stays readable
+
   // ---------- MARKER PULSE ----------
   // Each dot starts pulsing the moment ITS line finishes travelling out from
   // Miami (the hub starts as soon as the first line leaves). The pulse pauses
@@ -87,7 +95,12 @@ window.ARCADIA_CONFIG = {
 
   // ---------- MOVEMENT (rotate only — the globe does NOT zoom) ----------
   autoRotateSpeed: -0.7,        // idle spin speed (0.2 slow -> 2 fast).
-                                // NEGATIVE = spins the other way (west->east).
+                                // NEGATIVE (current): the view travels EAST —
+                                //   Americas -> Atlantic -> Western Europe -> Asia;
+                                //   land slides in from the right, out to the left
+                                //   (opposite to the real Earth's spin).
+                                // POSITIVE: the real Earth's direction — Europe
+                                //   slides off right, the Americas come in from the left.
   resumeSpinAfterSeconds: 0.5,  // wait after the user lets go, then spin again
   rotateSpeed: 0.5,             // drag rotation sensitivity
   globeAltitude: 1.5,           // fixed camera distance (globe radius = 1; smaller = larger globe)

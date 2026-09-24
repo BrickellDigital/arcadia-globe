@@ -80,13 +80,18 @@
 
   /* Hover card — matches the Figma "Link" card: white, thin navy border,
      rounded, soft shadow, city photo on the left + title on the right. */
+  /* The card SCALES WITH THE GLOBE. Every size below is a CSS variable set
+     from JS (sizeCards()) as a fraction of the frame, because the globe is
+     embedded at ~280-330px on the Arcadia site and a fixed 318px card is as
+     wide as the whole frame there. Values here are the full-size Figma
+     defaults, used when the frame is large. */
   .station .card {
     position: absolute;
-    bottom: 26px;
+    bottom: var(--card-offset, 26px);
     left: 50%;
     transform: translateX(calc(-50% + var(--shift, 0px))) translateY(4px);
     box-sizing: border-box;
-    padding: 9px;
+    padding: var(--card-pad, 9px);
     background: #ffffff;
     border: 1px solid #223e5c;
     border-radius: 0;
@@ -94,7 +99,7 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 16px;
+    gap: var(--card-gap, 16px);
     text-align: left;
     opacity: 0;
     visibility: hidden;
@@ -106,10 +111,10 @@
     visibility: visible;
     transform: translateX(calc(-50% + var(--shift, 0px))) translateY(0);
   }
-  .station .card.below { bottom: auto; top: 26px; }
+  .station .card.below { bottom: auto; top: var(--card-offset, 26px); }
   .station .card .card-img {
-    width: 140px;
-    height: 100px;
+    width: var(--card-img-w, 140px);
+    height: var(--card-img-h, 100px);
     flex: 0 0 auto;
     border-radius: 0;
     overflow: hidden;
@@ -118,16 +123,17 @@
   .station .card .card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .station .card.no-img .card-img { display: none; }
   .station .card .card-title {
-    width: 135px;
-    padding-right: 7px;
+    width: var(--card-title-w, 135px);
+    padding-right: var(--card-title-pad, 7px);
     font-family: 'Aktiv Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
     font-weight: 500;
-    font-size: 16px;
-    line-height: 22px;
+    font-size: var(--card-font, 16px);
+    line-height: var(--card-line, 22px);
     letter-spacing: -0.2px;
     color: #0a0a0a;
   }
-  .station .card.no-img .card-title { width: max-content; max-width: 220px; }
+  .station .card.no-img .card-title { width: max-content; max-width: var(--card-noimg-max, 220px); }
+
 </style>
 </head>
 <body>
@@ -137,8 +143,8 @@
 <script src="libs/h3-js.umd.js"></script>
 <!-- version query = cache-buster: bump it whenever config/data change, or a
      visitor's browser may keep serving a stale cached copy of these files -->
-<script src="config.js?v=8"></script>
-<script src="data.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="data.js?v=9"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -158,6 +164,38 @@
     C.pageBackground === 'transparent' ? 'transparent' : C.pageBackground;
   document.body.style.background =
     C.pageBackground === 'transparent' ? 'transparent' : C.pageBackground;
+
+  // ---- HOVER CARD SCALES WITH THE GLOBE ----
+  // The globe fills whatever frame it is given, so on the Arcadia site it is
+  // only ~280-330px across and a fixed-size card is as wide as the whole frame.
+  // Everything about the card is therefore sized from the frame, continuously:
+  // shrink the frame and the card shrinks with it, at any width, not in steps.
+  // Text shrinks more gently than the box so small cards stay readable.
+  function sizeCards() {
+    const frame = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+    if (!frame) return;                       // guard: 0 during some layout passes
+    // 1 = full Figma card (318px) at cardFullFrame and above; floored so the
+    // card never becomes unreadably small on tiny embeds.
+    const s = Math.max(C.cardMinScale || 0.6,
+                       Math.min(1, frame / (C.cardFullFrame || 450)));
+    const t = 0.62 + 0.38 * s;                // gentler curve for type
+    const px = (n) => n.toFixed(1) + 'px';
+    const r = document.documentElement.style;
+    r.setProperty('--card-pad',       px(9 * s));
+    r.setProperty('--card-gap',       px(16 * s));
+    r.setProperty('--card-img-w',     px(140 * s));
+    r.setProperty('--card-img-h',     px(100 * s));
+    // the TEXT BOX follows the type scale, not the box scale — shrink it by `s`
+    // and the (larger) type wraps onto three lines instead of two
+    r.setProperty('--card-title-w',   px(135 * t));
+    r.setProperty('--card-title-pad', px(7 * s));
+    r.setProperty('--card-font',      px(16 * t));
+    r.setProperty('--card-line',      px(22 * t));
+    r.setProperty('--card-offset',    px(26 * s));
+    r.setProperty('--card-noimg-max', px(220 * t));
+  }
+  sizeCards();
+  window.addEventListener('resize', sizeCards);
 
   function hexToRgba(hex, a) {
     const h = hex.replace('#', '');
@@ -319,7 +357,12 @@
         if (cx - half < 0) shift = half - cx;
         else if (cx + half > window.innerWidth) shift = window.innerWidth - half - cx;
         card.style.setProperty('--shift', shift + 'px');
-        card.classList.toggle('below', r.y < 150);
+        // Flip under the dot only when the card would not fit above it.
+        // Measure from the DOT, not from `r` — `r` is the whole .station box,
+        // which already contains the card sitting above the dot, so its top
+        // is a card-height too high and nearly everything flipped.
+        const dotTop = el.querySelector('.dot').getBoundingClientRect().top;
+        card.classList.toggle('below', dotTop < (card.offsetHeight || 120) + 34);
         hoveredPoint = d;
         if (hexShowAt) hexShowAt(d);   // hex halo appears on this point only
       });
