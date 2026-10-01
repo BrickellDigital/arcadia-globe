@@ -127,7 +127,22 @@ rotation-driven arcs**:
   and on resize, so a smaller globe always means a smaller card at ANY width
   (the client asked for this explicitly; a breakpoint is not enough). Full
   Figma size at `cardFullFrame` (450px) and above, floored at `cardMinScale`.
-  Measured: 279px frame -> 230x75 card, 323px -> 253x87, 548px -> full 318x120.
+  **Sized to the team's own reference screenshot** (Oct 2026): they marked up
+  the live page with the card they want, and it was measured out of that image
+  against the ring around the globe (the ring is 1.371x the iframe, which gives
+  a px-to-CSS scale). Reference at the 323px frame: photo 49x36, card ~117,
+  font ~11, line-height ~15.6, title on 3 lines. Hence `cardFullFrame: 920`
+  (323/0.35). Current build matches: 323px frame -> photo 49x35, font 11.4,
+  line 15.7, card 132; 279px -> photo 43x30, card 121. Only "Buenos Aires"
+  wraps to a 4th line, which still fits.
+  **The navy border is gone** (client, Oct 2026 — their reference card has no
+  border; verified in the image, pure white right up to the photo edge). The
+  white panel still has to separate from the globe behind it, so that is now a
+  soft shadow plus a 10%-navy hairline instead of a hard 1px rule.
+  **The photo stretches to the card's full height** (`align-items: stretch` +
+  `align-self: stretch` / `min-height` on `.card-img`): with a fixed photo
+  height and a 3-line title there was visible white above and below the image.
+  Measured leftover white is now 0px on every city.
   Two details that are easy to get wrong:
   - **The text box follows the TYPE scale, not the box scale.** Type shrinks on
     a gentler curve (`t = 0.62 + 0.38s`) so small cards stay readable; scaling

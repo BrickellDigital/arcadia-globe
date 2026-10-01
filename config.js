@@ -50,9 +50,13 @@ window.ARCADIA_CONFIG = {
   // The card scales with the globe: shrink the frame and it shrinks too, at
   // any width. It matters because the globe is embedded small on the Arcadia
   // site (~280-330px), where a full-size card is as wide as the whole frame.
-  cardFullFrame: 450,      // frame width (px) at which the card is FULL Figma
-                           // size; below this it scales down proportionally
-  cardMinScale: 0.6,       // never shrink past this, so it stays readable
+  // The card is built to Figma node 5412:789 (140x54, 58x47 photo, 11px type).
+  // Those sizes are drawn for the ~323px frame the globe gets on the Arcadia
+  // site, so at a 323px frame the card is EXACTLY the Figma design; smaller or
+  // larger frames scale it proportionally.
+  cardRefFrame: 323,       // frame width (px) at which the card = Figma 1:1
+  cardMinScale: 0.85,      // never shrink past this, so it stays readable
+  cardMaxScale: 1.8,       // nor grow past this when viewed full-screen
 
   // ---------- MARKER PULSE ----------
   // Each dot starts pulsing the moment ITS line finishes travelling out from

@@ -78,28 +78,33 @@
     .station.pulsing .dot::after { animation: none; }
   }
 
-  /* Hover card — matches the Figma "Link" card: white, thin navy border,
-     rounded, soft shadow, city photo on the left + title on the right. */
-  /* The card SCALES WITH THE GLOBE. Every size below is a CSS variable set
-     from JS (sizeCards()) as a fraction of the frame, because the globe is
-     embedded at ~280-330px on the Arcadia site and a fixed 318px card is as
-     wide as the whole frame there. Values here are the full-size Figma
-     defaults, used when the frame is large. */
+  /* Hover card — Figma node 5412:789 ("Link"), implemented to spec:
+     140x54 overall, 58x47 photo, 5.2px gap, 3.17px padding (5.77px right),
+     0.56px #223e5c border, 11px Aktiv Grotesk Medium at -0.22px tracking,
+     drop shadow 0 2.24px 6.72px rgba(0,0,0,0.12).
+     Those numbers are the values at SCALE 1, which is the ~323px frame the
+     globe gets on the Arcadia site. sizeCards() scales every one of them with
+     the frame, so a smaller globe still gives a proportionally smaller card. */
   .station .card {
     position: absolute;
-    bottom: var(--card-offset, 26px);
+    bottom: var(--card-offset, 10px);
     left: 50%;
     transform: translateX(calc(-50% + var(--shift, 0px))) translateY(4px);
     box-sizing: border-box;
-    padding: var(--card-pad, 9px);
+    padding: var(--card-pad, 3.17px);
+    padding-right: var(--card-pad-right, 5.77px);
     background: #ffffff;
-    border: 1px solid #223e5c;
+    border: var(--card-border-w, 0.56px) solid #223e5c;
     border-radius: 0;
-    box-shadow: 0 6px 16px rgba(20, 30, 45, 0.16);
+    box-shadow: 0 var(--card-shadow-y, 2.24px) var(--card-shadow-blur, 6.72px) rgba(0, 0, 0, 0.12);
     display: flex;
     flex-direction: row;
+    /* Figma centres the row. `align-self: stretch` on the photo (below) still
+       makes it fill the card if a long city name pushes the title taller than
+       the photo — at the design's own proportions the photo is the tallest
+       item anyway, so this matches Figma and has no gaps either way. */
     align-items: center;
-    gap: var(--card-gap, 16px);
+    gap: var(--card-gap, 5.21px);
     text-align: left;
     opacity: 0;
     visibility: hidden;
@@ -111,10 +116,14 @@
     visibility: visible;
     transform: translateX(calc(-50% + var(--shift, 0px))) translateY(0);
   }
-  .station .card.below { bottom: auto; top: var(--card-offset, 26px); }
+  .station .card.below { bottom: auto; top: var(--card-offset, 10px); }
   .station .card .card-img {
-    width: var(--card-img-w, 140px);
-    height: var(--card-img-h, 100px);
+    width: var(--card-img-w, 58px);
+    /* grows to whatever height the card ends up being (taller when a long city
+       name wraps), never shorter than the Figma 47px */
+    align-self: stretch;
+    height: auto;
+    min-height: var(--card-img-h, 47px);
     flex: 0 0 auto;
     border-radius: 0;
     overflow: hidden;
@@ -123,16 +132,16 @@
   .station .card .card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .station .card.no-img .card-img { display: none; }
   .station .card .card-title {
-    width: var(--card-title-w, 135px);
-    padding-right: var(--card-title-pad, 7px);
+    width: var(--card-title-w, 66.48px);
     font-family: 'Aktiv Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-weight: 500;
-    font-size: var(--card-font, 16px);
-    line-height: var(--card-line, 22px);
-    letter-spacing: -0.2px;
-    color: #0a0a0a;
+    font-weight: 500;                     /* Figma: Aktiv Grotesk Medium */
+    font-size: var(--card-font, 11px);
+    line-height: normal;                  /* Figma: leading-[normal] */
+    letter-spacing: var(--card-tracking, -0.22px);
+    color: #000000;                       /* Figma: Black #000000 */
+    word-break: break-word;
   }
-  .station .card.no-img .card-title { width: max-content; max-width: var(--card-noimg-max, 220px); }
+  .station .card.no-img .card-title { width: max-content; max-width: var(--card-noimg-max, 110px); }
 
 </style>
 </head>
@@ -143,8 +152,8 @@
 <script src="libs/h3-js.umd.js"></script>
 <!-- version query = cache-buster: bump it whenever config/data change, or a
      visitor's browser may keep serving a stale cached copy of these files -->
-<script src="config.js?v=9"></script>
-<script src="data.js?v=9"></script>
+<script src="config.js?v=12"></script>
+<script src="data.js?v=12"></script>
 <script>
   const C = window.ARCADIA_CONFIG;
   const DATA = window.ARCADIA_DATA;
@@ -174,25 +183,26 @@
   function sizeCards() {
     const frame = Math.min(window.innerWidth || 0, window.innerHeight || 0);
     if (!frame) return;                       // guard: 0 during some layout passes
-    // 1 = full Figma card (318px) at cardFullFrame and above; floored so the
-    // card never becomes unreadably small on tiny embeds.
-    const s = Math.max(C.cardMinScale || 0.6,
-                       Math.min(1, frame / (C.cardFullFrame || 450)));
-    const t = 0.62 + 0.38 * s;                // gentler curve for type
-    const px = (n) => n.toFixed(1) + 'px';
+    // scale 1 = the Figma card EXACTLY, at the frame it was drawn for
+    // (cardRefFrame, the ~323px the globe gets on the Arcadia site).
+    const s = Math.max(C.cardMinScale || 0.85,
+                       Math.min(C.cardMaxScale || 1.8, frame / (C.cardRefFrame || 323)));
+    const px = (n) => n.toFixed(2) + 'px';
     const r = document.documentElement.style;
-    r.setProperty('--card-pad',       px(9 * s));
-    r.setProperty('--card-gap',       px(16 * s));
-    r.setProperty('--card-img-w',     px(140 * s));
-    r.setProperty('--card-img-h',     px(100 * s));
-    // the TEXT BOX follows the type scale, not the box scale — shrink it by `s`
-    // and the (larger) type wraps onto three lines instead of two
-    r.setProperty('--card-title-w',   px(135 * t));
-    r.setProperty('--card-title-pad', px(7 * s));
-    r.setProperty('--card-font',      px(16 * t));
-    r.setProperty('--card-line',      px(22 * t));
-    r.setProperty('--card-offset',    px(26 * s));
-    r.setProperty('--card-noimg-max', px(220 * t));
+    // every value below is straight from Figma node 5412:789, times the scale
+    r.setProperty('--card-pad',        px(3.167 * s));
+    r.setProperty('--card-pad-right',  px(5.774 * s));
+    r.setProperty('--card-gap',        px(5.214 * s));
+    r.setProperty('--card-img-w',      px(58 * s));
+    r.setProperty('--card-img-h',      px(47 * s));
+    r.setProperty('--card-title-w',    px(66.482 * s));
+    r.setProperty('--card-font',       px(11 * s));
+    r.setProperty('--card-tracking',   px(-0.22 * s));
+    r.setProperty('--card-border-w',   px(0.56 * s));
+    r.setProperty('--card-shadow-y',   px(2.24 * s));
+    r.setProperty('--card-shadow-blur',px(6.719 * s));
+    r.setProperty('--card-offset',     px(10 * s));
+    r.setProperty('--card-noimg-max',  px(110 * s));
   }
   sizeCards();
   window.addEventListener('resize', sizeCards);
