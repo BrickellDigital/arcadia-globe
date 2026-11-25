@@ -144,6 +144,8 @@
   .station .card.no-img .card-title { width: max-content; max-width: var(--card-noimg-max, 110px); }
 
 </style>
+<!-- Start the globe texture download straight away, in parallel with the scripts (it's the one file the first draw waits on). -->
+<link rel="preload" as="image" href="assets/earth-globe.jpg">
 </head>
 <body>
 <div id="globe"></div>
@@ -244,7 +246,10 @@
         return g > b + 2 || (r + g + b) / 3 > 190;   // greenish = land, very bright = ice
       };
     };
-    im.src = 'assets/earth-day.jpg';
+    // Only needed for the hover halos, so it waits until the globe has drawn
+    // (keeps its 1.4 MB from competing with the globe texture on first load).
+    window.__afterFirstDraw = window.__afterFirstDraw || [];
+    window.__afterFirstDraw.push(() => { im.src = 'assets/earth-day.jpg'; });
   })();
 
   // ---------------------------------------------------------------
@@ -345,14 +350,22 @@
       el.innerHTML = `
         <div class="dot"></div>
         <div class="card">
-          <div class="card-img"><img alt="" src="${d.photo || ''}"></div>
+          <div class="card-img"><img alt="" data-src="${d.photo || ''}"></div>
           <div class="card-title">${title}</div>
         </div>`;
       const card = el.querySelector('.card');
       const imgEl = el.querySelector('.card-img img');
       // if a photo is missing, collapse to a text-only card
       if (!d.photo) card.classList.add('no-img');
-      else imgEl.addEventListener('error', () => card.classList.add('no-img'));
+      else {
+        imgEl.addEventListener('error', () => card.classList.add('no-img'));
+        // Photos only show on hover, so they load after the globe has drawn
+        // (or right away if this card is hovered before that).
+        const loadPhoto = () => { if (!imgEl.getAttribute('src')) imgEl.src = imgEl.dataset.src; };
+        if (window.__firstDrawDone) loadPhoto();
+        else { (window.__afterFirstDraw = window.__afterFirstDraw || []).push(loadPhoto); }
+        el.addEventListener('mouseenter', loadPhoto);
+      }
 
       el.addEventListener('mouseenter', () => {
         stationHovered = true;
@@ -431,6 +444,8 @@
   whenGlobeReady(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       try { if (window.parent !== window) window.parent.postMessage({ type: 'arcadia-globe-ready' }, '*'); } catch (e) {}
+      window.__firstDrawDone = true;
+      (window.__afterFirstDraw || []).splice(0).forEach(fn => { try { fn(); } catch (e) {} });
     }));
   });
 
