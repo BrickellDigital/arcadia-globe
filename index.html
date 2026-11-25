@@ -424,6 +424,16 @@
     cb(globeMesh, gmat);
   }
 
+  // Tell the host page (Arcadia's Our Firm page) once the textured globe has
+  // been drawn, so it can fade out its still placeholder image. Two frames
+  // after the texture is ready = the globe is on screen. Harmless when the
+  // globe is opened on its own (no parent).
+  whenGlobeReady(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try { if (window.parent !== window) window.parent.postMessage({ type: 'arcadia-globe-ready' }, '*'); } catch (e) {}
+    }));
+  });
+
   whenGlobeReady((globeMesh, gmat) => {
    window.__cbStarted = true;
    try {
