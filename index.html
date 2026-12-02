@@ -5,17 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Arcadia Globe</title>
 <style>
-  /* Card typeface: Aktiv Grotesk (from the Figma design). Drop the real font
-     files into assets/fonts/ and this picks them up; otherwise it falls back
-     to a close neutral grotesque so nothing breaks. */
-  @font-face {
-    font-family: 'Aktiv Grotesk';
-    src: url('assets/fonts/AktivGrotesk-Medium.woff2') format('woff2'),
-         url('assets/fonts/AktivGrotesk-Medium.ttf') format('truetype');
-    font-weight: 500;
-    font-style: normal;
-    font-display: swap;
-  }
+  /* Typeface: the Figma design calls for Aktiv Grotesk, but that font is not
+     licensed for this app, so it is deliberately NOT loaded (client decision,
+     Dec 2026). The @font-face that used to sit here pointed at files that were
+     never in the repo and 404'd on every page load. Helvetica is the closest
+     thing available everywhere; if the font is ever licensed, add the files to
+     assets/fonts/ and put the @font-face back. */
 
   html, body {
     margin: 0;
@@ -24,7 +19,7 @@
     height: 100%;
     overflow: hidden;
     background: transparent; /* overridden by pageBackground in config.js */
-    font-family: 'Aktiv Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   }
   #globe { width: 100%; height: 100%; }
 
@@ -133,7 +128,7 @@
   .station .card.no-img .card-img { display: none; }
   .station .card .card-title {
     width: var(--card-title-w, 66.48px);
-    font-family: 'Aktiv Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     font-weight: 500;                     /* Figma: Aktiv Grotesk Medium */
     font-size: var(--card-font, 11px);
     line-height: normal;                  /* Figma: leading-[normal] */
