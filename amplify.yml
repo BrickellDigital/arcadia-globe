@@ -1,0 +1,15 @@
+# AWS Amplify Hosting build settings.
+# The globe is a plain static site: no package.json and no build step, so
+# Amplify only has to publish the repo as it is. Keeping this file in the repo
+# means a new Amplify app needs no build settings typed into the console.
+version: 1
+frontend:
+  phases:
+    build:
+      commands: []
+  artifacts:
+    baseDirectory: /
+    files:
+      - '**/*'
+  cache:
+    paths: []
